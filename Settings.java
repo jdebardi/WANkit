@@ -159,7 +159,7 @@ final class Settings {
         for(View v:new View[]{fixed,copy,save}) v.setVisibility(monitor.auto?View.GONE:View.VISIBLE);
         copy.setEnabled(!monitor.gateway.isEmpty());
         target.setText("Router   "+(monitor.ip.isEmpty()?"No address":monitor.ip));
-        status.setText(monitor.status);
+        status.setText(monitor.status+(monitor.radio==null?"":"\nModem • "+monitor.radio.label()+"\nActive WAN unconfirmed"));
         provider.setText("API provider   •   "+Api.labels()[monitor.mode]);
         test.setText(monitor.mode==0?"Test both APIs":"Test connection");
         report.setText((monitor.results+"\n"+monitor.details).trim());

@@ -29,11 +29,14 @@ public final class Helper {
     }
     private void serve(InputStream in,OutputStream out)throws Exception{
         try{
-            for(int i;(i=in.read())!=-1;){
+            for(int hi;(hi=in.read())!=-1;){
+                int lo=in.read();
+                if(hi<65||hi>90||lo<65||lo>90)break;
+                int i=(hi-65)*26+lo-65;
                 if(!Frames.valid(i))break;
                 icon(SIGNAL,Frames.signal[i],Frames.titles[i]);
                 icon(SPN,Frames.spn[i],Frames.titles[i]);
-                out.write(65+i);out.flush();
+                out.write(hi);out.write(lo);out.flush();
             }
         }finally{clear();}
     }

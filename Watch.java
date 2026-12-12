@@ -35,8 +35,10 @@ public class Watch extends Service {
     }
     private void show(){
         int frame=monitor.status.startsWith("Connected")?6:monitor.busy?8:7;
+        Radio radio=monitor.radio;
+        if(radio!=null)frame=radio.frame();
         startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(Frames.signal[frame])
-            .setContentTitle("Pulse WAN • Router check").setContentText(monitor.status)
+            .setContentTitle(radio==null?"Pulse WAN • Router check":"Modem • WAN selection unconfirmed").setContentText(radio==null?monitor.status:radio.label())
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
         review(this,monitor);

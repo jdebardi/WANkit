@@ -10,3 +10,28 @@ for name,path in {
     "pending":"M1 4H23V19H1Z M3 6V17H21V6Z M5 10H8V13H5Z M10 10H13V13H10Z M15 10H18V13H15Z M7 21H17V23H7Z"
 }.items():
     open('res/drawable/'+name+'.xml','w').write('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillType="evenOdd" android:fillColor="#FFFFFFFF" android:pathData="'+path+'"/></vector>')
+import os
+os.makedirs('out/generated',exist_ok=True)
+def vector(name,paths):
+    with open('res/drawable/'+name+'.xml','w') as f:
+        f.write('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">')
+        for path,alpha in paths:
+            f.write(f'<path android:fillColor="#FFFFFFFF" android:fillAlpha="{alpha}" android:fillType="evenOdd" android:pathData="{path}"/>')
+        f.write('</vector>')
+three='M1 1H8V11H1V9H6V7H2V5H6V3H1Z'
+four='M1 1H3V5H6V1H8V11H6V7H1Z'
+five='M1 1H8V3H3V5H8V11H1V9H6V7H1Z'
+g=' M10 1H17V3H12V9H15V7H14V5H17V11H10Z'
+plus=' M20 2H22V5H24V7H22V10H20V7H18V5H20Z'
+ids=[]
+vector('op_o2',[('M2 6H11V18H2Z M4 8V16H9V8Z M13 6H22V13H15V16H22V18H13V11H20V8H13Z',1)])
+vector('op_three',[('M6 4H18V20H6V17H15V13H8V10H15V7H6Z',1)])
+for sim,num in enumerate(['','M0 15L3 13H5V23H2V16H0Z','M0 13H7V19H2V21H7V23H0V17H5V15H0Z']):
+    for tech,top in enumerate(['M5 1H13V3H7V9H13V11H5Z',three+g,four+g,four+g+plus,five+g]):
+        for n in range(7):
+            icon='radio_'+str(len(ids))
+            ids.append('R.drawable.'+icon)
+            bars=[(f'M{8+i*3.25} 23v-{3+i*2}h2.5v{3+i*2}Z',1 if i<n else .22) for i in range(5)]
+            if n==6:bars=[('M12 13H20V19H17V20H15V17H18V15H12Z M15 21H17V23H15Z',1)]
+            vector(icon,[(top+' '+num,1)]+bars)
+open('out/generated/RadioIds.java','w').write('package com.oceanlink.wanprobe; final class RadioIds { static final int[] ids={'+','.join(ids)+'}; }')

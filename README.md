@@ -2,7 +2,11 @@
 
 Pulse WAN is a lightweight Android app for Oceanlink Pulse. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The planned status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
 
-**Version 0.7** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Live WAN switching and signal readings are still in development.
+**Version 0.8** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks now show the single reported router modem. This is a radio reading even when another WAN carries traffic. Automatic active-WAN selection is still in development. The USB scan remains passive.
+
+### Live modem indicator
+
+Select GL.iNet 443 /rpc, sign in and start background checks. Use Automatic placement for native su. The app refreshes the authenticated modem reading every 10 seconds during background checks. SIM number and technology require recognisable fields. The five-bar estimate uses RSRP thresholds of −85, −95, −105 and −115 dBm. A question mark means no recognised signal reading. C means unknown cellular technology. Known EE, Vodafone, Three and O2 names can use separate operator icons. Unrecognised operators have no second icon. Missing or multiple modem entries fall back to API status. The 20-second test overrides the live indicator temporarily.
 
 ## USB modem diagnostics
 
@@ -21,7 +25,7 @@ Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app ch
 3. With **API provider → Automatic**, tap **Test both APIs**. This probes the three HTTPS endpoints below without passwords or tokens. A responding endpoint is only a candidate. Automatic mode prefers a matching saved certificate, then uses the order below. It signs in to the selected endpoint only.
 4. To compare authenticated access, select each responding provider in turn and tap **Test connection**. The GL.iNet probe requests a root challenge. OpenWrt probes request an anonymous method list or session access check.
 5. Tap **Review router and sign in**. Compare the SHA-256 fingerprint with the certificate of that port on a separately trusted connection. Only proceed if it matches. GL.iNet uses root challenge-response. OpenWrt sends the entered username and password inside the verified TLS connection using session.login. Use a restricted account if available.
-6. Check system information access on GL.iNet or the count of up interfaces on OpenWrt. Both try modem.get_status, repeater.get_status and kmwan.get_status. OpenWrt also tests iwinfo.devices. Status fields refresh every 30 seconds after sign-in. Interface availability alone does not establish the selected WAN. The last working native su syntax is remembered, with su 0 sh -c tried first on a fresh install. Missing or denied optional methods do not imply a bad login. Record the results before switching providers. Share only status text, never passwords or session IDs.
+6. Check system information access on GL.iNet or the count of up interfaces on OpenWrt. Both try modem.get_status, repeater.get_status and kmwan.get_status. OpenWrt also tests iwinfo.devices. Status fields refresh every 30 seconds in the foreground or 10 seconds with background checks enabled. Interface availability alone does not establish the selected WAN. The last working native su syntax is remembered, with su 0 sh -c tried first on a fresh install. Missing or denied optional methods do not imply a bad login. Record the results before switching providers. Share only status text, never passwords or session IDs.
 7. Optionally start background checks and allow notifications. Checks run every 30 seconds while connected. Tap a notification to review a changed router. Stop checks in the app. Settings survive restarts. After reboot reopen the app to resume monitoring.
 
 | Provider | Local HTTPS path | Test |
@@ -48,11 +52,11 @@ Park before testing. No router login is required. Select **Placement → Automat
 - The five samples are EE only, EE with SIM 1 and 5G, VF with SIM 2 and 4G, Ethernet 2 and Wi-Fi R. Each lasts four seconds after setup. Confirm visibility yourself. A successful call only proves SystemUI accepted it.
 - The selectable log reports the visible su binary path when available, attempted syntax, errors and active method. A denied root request is not a reason to disable Android security. Use notification mode if necessary.
 - The helper only sets or clears two app-specific slots. It neither replaces Android's Ethernet icon nor changes the system partition. Stop the test to clear the samples. Reboot if an abrupt interruption leaves an icon behind.
-- During background checks the live symbol reflects router API availability, pending or failed checks. This does not establish internet connectivity or the active WAN. Android still requires a foreground-service notification.
+- During background checks the live symbol reflects a modem reading when available and otherwise shows API status. This does not establish internet connectivity or the active WAN. Android still requires a foreground-service notification.
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated PulseWAN-ADB-v0.7.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated PulseWAN-ADB-v0.8.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 

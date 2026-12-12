@@ -49,7 +49,7 @@ public class Main extends Activity {
         status=new TextView(this);status.setTextSize(19);status.setTextColor(0xff74dfc6);box.addView(status);
         log=new TextView(this);log.setTextIsSelectable(true);log.setTextSize(14);box.addView(log);
         TextView note=new TextView(this);
-        note.setText("Samples change every 4 seconds. Confirm visibility yourself. Background checks display router API health only. If an icon sticks, reboot Pulse.");
+        note.setText("Samples change every 4 seconds. Confirm visibility yourself. Background checks show modem readings when available. The active WAN is unconfirmed. If an icon sticks, reboot Pulse.");
         box.addView(note);
         settings=new Settings(this,box);
     }

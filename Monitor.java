@@ -29,6 +29,7 @@ final class Monitor implements Gateway.Listener {
     private String session;
     int mode;
     Api api,custom;
+    Radio radio;
     String results="",details="";
     private final Runnable retry=()->run(null,null,false);
     String user(){return prefs.getString(api.key()+"user","root");}
@@ -72,7 +73,7 @@ final class Monitor implements Gateway.Listener {
     void publish(){ for(Runnable r:new HashSet<>(listeners)) r.run(); }
     private void reset(){
         generation++;
-        results=details="";
+        radio=null;results=details="";
         ui.removeCallbacks(retry);
         busy=false;
         candidate="";
@@ -130,16 +131,18 @@ final class Monitor implements Gateway.Listener {
         boolean scan=mode==0 && password==null && (manual || previous==null);
         Network lan=network;
         candidate="";
-        if(manual){details="";if(password==null)results="";}
+        if(manual){radio=null;details="";if(password==null)results="";}
         status="Checking "+host+"…";
         publish();
         worker.execute(()->{
             try {
                 if(!manual && previous!=null && !saved(current).isEmpty()){
                     try {
-                        String summary=new Router(lan,host,saved(current),current).rpc.verify(previous,true);
+                        Rpc rpc=new Router(lan,host,saved(current),current).rpc;
+                        String summary=rpc.verify(previous,true);
                         ui.post(()->{
                             if(token!=generation)return;
+                            radio=rpc.radio;
                             int i=summary.indexOf('\n');
                             details=i<0?"":summary.substring(i+1);
                             finish(i<0?summary:summary.substring(0,i),30000);
@@ -219,6 +222,7 @@ final class Monitor implements Gateway.Listener {
                             trusted=pin;
                         }catch(Exception e){finish("Could not save sign-in in Android Keystore.",0);return;}
                     }
+                    radio=client.rpc.radio;
                     session=valid;
                     int split=result.indexOf('\n');
                     details=split<0?"":result.substring(split+1);
@@ -240,9 +244,10 @@ final class Monitor implements Gateway.Listener {
         });
     }
     private void finish(String text,int delay){
+        if(!text.startsWith("Connected"))radio=null;
         busy=false;
         status=text;
         publish();
-        if(delay>0 && !trusted.isEmpty() && !paused && !listeners.isEmpty()) ui.postDelayed(retry,delay);
+        if(delay>0 && !trusted.isEmpty() && !paused && !listeners.isEmpty()) ui.postDelayed(retry,background && text.startsWith("Connected")?10000:delay);
     }
 }

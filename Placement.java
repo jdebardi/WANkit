@@ -121,8 +121,8 @@ final class Placement {
                 if(token!=version)return;
                 if(method.equals("Notifications")){
                     if(n.areNotificationsEnabled() && n.getNotificationChannel("placement").getImportance()!=0){
-                        notification(71,Frames.signal[frame],Frames.titles[frame]);
-                        notification(72,Frames.spn[frame],"Test operator");
+                        if(frame>=6)n.cancel(71);else notification(71,Frames.signal[frame],Frames.titles[frame]);
+                        notification(72,Frames.spn[frame],frame>=9?"Modem operator":"Test operator");
                     }else log(token,"Notifications blocked. Enable notification permission.");
                 }else cancel();
                 status=method+" • "+Frames.titles[frame];

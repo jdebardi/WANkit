@@ -57,8 +57,8 @@ final class Bridge implements Closeable {
             else close();
         },first?18:5,TimeUnit.SECONDS);
         try{
-            out.write(frame);out.flush();
-            if(in.read()!=65+frame)throw new IOException("No SystemUI acknowledgement");
+            out.write(65+frame/26);out.write(65+frame%26);out.flush();
+            if(in.read()!=65+frame/26 || in.read()!=65+frame%26)throw new IOException("No SystemUI acknowledgement");
         }finally{deadline.cancel(false);}
     }
     String error(Exception e){

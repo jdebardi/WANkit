@@ -62,7 +62,9 @@ final class Rpc {
         if(sid.isEmpty()) throw new Rejected();
         return sid;
     }
+    Radio radio;
     String verify(String sid,boolean details) throws Exception {
+        radio=null;
         String message="Connected";
         if(ubus){
             try {
@@ -91,6 +93,7 @@ final class Rpc {
                     JSONObject data=call(sid,action[0],action[1],new JSONObject());
                     JSONArray items=action[0].equals("modem")?data.optJSONArray("modems"):action[0].equals("iwinfo")?data.optJSONArray("devices"):null;
                     message+=items==null?"responded":items.length()+" reported";
+                    if(action[0].equals("modem"))radio=Radio.parse(data);
                     message+=LinkReport.read(action[0],data);
                 } catch(Rejected | JSONException unavailable){message+="unavailable or denied";}
                 catch(IOException unavailable){message+="request failed";}

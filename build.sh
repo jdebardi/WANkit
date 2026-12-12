@@ -7,15 +7,15 @@ mkdir -p res/drawable out/classes out/check ../outputs
 javac --release 8 -d out/check UsbProfile.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.oceanlink.wanprobe.Checks
 if [ -n "${JSON_JAR:-}" ]; then
-  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check LinkReport.java Rpc.java tests/RpcChecks.java
+  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Radio.java LinkReport.java Rpc.java tests/RpcChecks.java
   java -cp "$JSON_JAR:out/check" com.oceanlink.wanprobe.RpcChecks
 fi
 python3 icons.py
 aapt2 compile --dir res -o out/r.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml --java out -o out/base.apk out/r.zip
-javac --release 8 -d out/check Frames.java tests/FrameChecks.java out/com/oceanlink/wanprobe/R.java
+javac --release 8 -d out/check Frames.java tests/FrameChecks.java out/generated/RadioIds.java out/com/oceanlink/wanprobe/R.java
 java -cp out/check com.oceanlink.wanprobe.FrameChecks
-javac --release 8 -cp "$jar" -d out/classes *.java out/com/oceanlink/wanprobe/R.java
+javac --release 8 -cp "$jar" -d out/classes *.java out/generated/RadioIds.java out/com/oceanlink/wanprobe/R.java
 d8 --min-api 31 --lib "$jar" --output out out/classes/com/oceanlink/wanprobe/*.class
 mkdir -p out/META-INF; cp LICENSE out/META-INF/LICENSE
 (cd out && zip -q base.apk classes.dex META-INF/LICENSE)
@@ -27,5 +27,5 @@ apksigner verify --verbose "$apk"
 aapt2 dump badging "$apk" | head -10
 zip -q ../outputs/PulseWAN-Source.zip tests/*.java *.java AndroidManifest.xml build.sh icons.py README.md .gitignore LICENSE
 hash=$(shasum -a 256 "$apk" | awk '{print $1}')
-sed "s/BUILD_HASH/$hash/" adb-helper.sh > ../outputs/PulseWAN-ADB-v0.7.sh
+sed "s/BUILD_HASH/$hash/" adb-helper.sh > ../outputs/PulseWAN-ADB-v0.8.sh
 zip -q ../outputs/PulseWAN-Source.zip adb-helper.sh

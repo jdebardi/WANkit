@@ -70,6 +70,19 @@ public class RpcChecks {
         String wifi=LinkReport.read("repeater",new JSONObject("{'status':'connected','signal':-66,'ssid':'private','password':'secret'}"));
         check(wifi.contains("signal=-66")&&!wifi.contains("private")&&!wifi.contains("secret"));
         check(!nativeApi.verify("abc",true).contains("iwinfo"));
+        Radio r=Radio.parse(new JSONObject("{'modems':[{'current_sim':2,'simcard':{'operator':'EE','band':'5G NR','signal':{'rsrp':-92}}}]}"));
+        check(r.sim==2 && r.tech==4 && r.bars==4 && r.provider==1);
+        check(r.frame()>=9 && r.frame()<534);
+        r=Radio.parse(new JSONObject("{'modems':[{'simcard':{'band':'LTE Band 4','signal':{'rsrp':-102}}}]}"));
+        check(r.tech==2 && r.bars==3 && r.provider==0 && r.sim==0);
+        check(Radio.parse(new JSONObject("{'modems':[]}"))==null);
+        check(Radio.parse(new JSONObject("{'modems':[{},{}]}"))==null);
+        check(Radio.parse(new JSONObject("{'modems':[{}]}")).bars==6);
+        for(int i=0;i<Radio.COUNT;i++){
+            r.sim=i/175;r.tech=i/35%5;r.bars=i/5%7;r.provider=i%5;
+            if(r.frame()!=i+9)throw new AssertionError();
+        }
+        System.out.println("525 live modem resource mappings passed");
         System.out.println(n+" RPC checks passed");
     }
 }
