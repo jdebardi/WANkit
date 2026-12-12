@@ -52,6 +52,11 @@ final class Rpc {
         if(result.getInt(0)!=0) throw new Rejected(result.getInt(0));
         return result.getJSONObject(1);
     }
+    static boolean signalDenied(String details){
+        for(String line:details.split("\n"))
+            if(line.startsWith("modem.signal.get_signals • ")&&line.endsWith("• permission denied"))return true;
+        return false;
+    }
     private String signalAccess(String sid){
         try{
             JSONObject response=call(sid,"session","access",new JSONObject()

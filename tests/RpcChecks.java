@@ -64,9 +64,13 @@ public class RpcChecks {
                 return bus.post(m,p);
             });
             String info=refused.verify(sid,true);
+            check(Rpc.signalDenied(info)==!allowed);
             check(info.contains("JSON-RPC error -32002 • permission "+(allowed?"allowed":"denied"))
                 &&!info.contains("private")&&refused.radio==null);
         }
+        check(!Rpc.signalDenied(report));
+        check(Rpc.signalDenied("modem.signal.get_signals • permission denied"));
+        check(Radio.sample(new JSONObject("{signals:[{rsrq:-10,strength:4,timestamp:1797089122,rsrp:-100,mode:4,rssi:-73,slot:1,network_type:LTE,sinr:16}]}")).label().equals("SIM 1 • 4G • -100 dBm RSRP • 3/5"));
         Rpc signal=new Rpc(true,true,(m,p)->{
             JSONArray a=(JSONArray)p;
             if(!a.getString(1).equals("modem.signal"))return bus.post(m,p);

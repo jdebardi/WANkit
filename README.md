@@ -2,11 +2,11 @@
 
 WANkit is a lightweight WAN monitor for Android head units. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
 
-**First install** — WANkit uses the Android application ID `com.jdebardi.wankit` and a new signing certificate. Stop background checks in the previous app before installing. Pair the router again in WANkit. The two installations have independent settings.
+[Download the signed APK](https://github.com/jdebardi/WANkit/releases/latest) · Android 12–14 · Apache 2.0
 
 ## Dashboard and setup
 
-Install v0.24 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
+Install v1.0 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
 
 1. Choose the default gateway or save a fixed IP. Check the API, confirm the router fingerprint and sign in.
 2. Review detected interfaces. Tap a row to name it, override the type, hide it or reset the mapping. Mappings are local to the trusted certificate. Priorities remain router-controlled. A hidden preferred link keeps a generic indicator rather than promoting a backup.
@@ -15,7 +15,7 @@ Install v0.24 over the existing signed WANkit app. Paired routers reconnect auto
 
 Wi-Fi, cellular and Ethernet 1/2 have dedicated symbols. USB tethering, satellite, VPN and other types use a generic symbol. A type override cannot supply missing signal data. Generic OpenWrt discovery uses available default routes and recognised failover members. Interfaces absent from both sources may be missing from the inventory.
 
-**Version 0.24** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. At the first launch with a detected Quectel 2c7c:0125 and no prior USB choice, WANkit offers root monitoring. Choose Not now to dismiss it and enable later in Settings. Detection itself is passive.
+**Version 1.0** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. At the first launch with a detected Quectel 2c7c:0125 and no prior USB choice, WANkit offers root monitoring. Choose Not now to dismiss it and enable later in Settings. Detection itself is passive.
 
 ### Live modem indicator
 
@@ -55,6 +55,37 @@ For a separate one-time check, tap **Test Quectel signal once** and grant USB ac
 
 If interface 2 cannot be claimed, the optional **Test Quectel serial port via root** checks for a kernel serial device mapped to that interface. It uses native su, checks visible port users and skips the query if a user is detected. The check cannot exclude races or processes hidden by Android. Only run it while parked. It temporarily sets raw serial mode and attempts to restore the original settings on exit. It never forcibly detaches a driver. This one-time test is separate from the router and does not feed the status bar.
 
+## OpenWrt cellular signal
+
+On a GL.iNet Spitz AX (GL-X3000), the OpenWrt API returned permission denied for `modem.signal.get_signals` even though the router could read the signal locally. The following fix worked with an rpcd login that already had wildcard read access. No package install is required. Skip this if the native GL.iNet API already works for you.
+
+On your own router, connect via SSH and check for the method and a current reading.
+
+```sh
+ubus -v list modem.signal
+ubus call modem.signal get_signals '{"time":1}'
+uci show rpcd | grep -E '\.(username|read)='
+```
+
+Continue only if the local call returns signal data and WANkit reports permission denied. The rule below adds read access to that one method for all accounts matching the new group, including wildcard readers. It does not restrict existing root permissions. For a restricted account, grant only the new read group in addition to its existing permissions. Do not add a wildcard.
+
+```sh
+( set -C
+cat > /usr/share/rpcd/acl.d/wankit.json <<'EOF'
+{
+  "wankit": {
+    "description": "WANkit cellular signal monitoring",
+    "read": { "ubus": { "modem.signal": ["get_signals"] } }
+  }
+}
+EOF
+)
+```
+
+If the file exists, review it before proceeding. In Settings open Diagnostics, select OpenWrt and tap Test connection for a fresh login. Look for SIM, network type and RSRP. WANkit calculates bars from RSRP, so the router may show a different count. This method may omit the operator name.
+
+To undo, remove only the file you created with `rm /usr/share/rpcd/acl.d/wankit.json`. Existing sessions can retain access until they expire. Check the rule again after firmware upgrades.
+
 ## GL.iNet and OpenWrt connection tests
 
 Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app checks the local connection and tests authenticated access. The 24-second icon test uses simulations. Router compatibility and system icon placement need hardware testing.
@@ -66,7 +97,7 @@ Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app ch
 3. With **API provider → Automatic**, tap **Test both APIs**. This probes the three HTTPS endpoints below without passwords or tokens. A responding endpoint is only a candidate. Automatic mode prefers a matching saved certificate, then uses the order below. It signs in to the selected endpoint only.
 4. To compare authenticated access, select each responding provider in turn and tap **Test connection**. The GL.iNet probe requests a root challenge. OpenWrt probes request an anonymous method list or session access check.
 5. Tap **Review router and sign in**. Compare the SHA-256 fingerprint with the certificate of that port on a separately trusted connection. Only proceed if it matches. GL.iNet uses root challenge-response. OpenWrt sends the entered username and password inside the verified TLS connection using session.login. Use a restricted account if available.
-6. Check system information access on GL.iNet or the count of up interfaces on OpenWrt. Both try modem.get_status when available. If that fails for a cellular OpenWrt route, WANkit also checks the selected interface and its IPv4 parent for optional modem fields in network.interface.dump. If strength remains unknown, OpenWrt also tries modem.signal.get_signals with time=1 and reports the outcome in Diagnostics. On rejection, Diagnostics reports the numeric JSON-RPC error when available and checks session.access for that exact method. An allowed permission does not establish that the object exists. This optional vendor method requires ubus access and is unverified on the Spitz AX. Firmware support varies. This does not run shell commands on the router. GL.iNet uses repeater.get_status and kmwan status/config. WANkit recognises GL.iNet kmwan.get_config mode 0 as Failover, verified against the Spitz AX admin panel. The selected link is inferred from health and priority. OpenWrt reads network.interface.dump and infers the preferred main IPv4 default by metric, excluding down interfaces. Policy defaults are candidates only for matched kmwan failover members. The IPv4 child modem_0001_4 maps to modem_0001. It tries network.wireless.status and iwinfo.info for the selected device. When needed, WANkit requests only the kmwan configuration via uci.get and lists IPv4 metrics in ascending order. Failover priority can override main route metrics when all candidates are covered. Without live health data this remains an estimate. Equal metrics remain ambiguous. Interface names and protocols are hints. A tower indicates a cellular route with no signal or technology reading. Policy routing can override the main route. Status fields refresh every 30 seconds in the foreground or 10 seconds with background checks enabled. Interface availability alone does not establish the selected WAN. The last working native su syntax is remembered, with su 0 sh -c tried first on a fresh install. Missing or denied optional methods do not imply a bad login. Record the results before switching providers. Share only status text, never passwords or session IDs.
+6. Check system information access on GL.iNet or the count of up interfaces on OpenWrt. Both try modem.get_status when available. If that fails for a cellular OpenWrt route, WANkit also checks the selected interface and its IPv4 parent for optional modem fields in network.interface.dump. If strength remains unknown, OpenWrt also tries modem.signal.get_signals with time=1 and reports the outcome in Diagnostics. On rejection, Diagnostics reports the numeric JSON-RPC error when available and checks session.access for that exact method. An allowed permission does not establish that the object exists. This optional method was verified on the Spitz AX after [granting signal access](#openwrt-cellular-signal). Firmware support varies. This does not run shell commands on the router. GL.iNet uses repeater.get_status and kmwan status/config. WANkit recognises GL.iNet kmwan.get_config mode 0 as Failover, verified against the Spitz AX admin panel. The selected link is inferred from health and priority. OpenWrt reads network.interface.dump and infers the preferred main IPv4 default by metric, excluding down interfaces. Policy defaults are candidates only for matched kmwan failover members. The IPv4 child modem_0001_4 maps to modem_0001. It tries network.wireless.status and iwinfo.info for the selected device. When needed, WANkit requests only the kmwan configuration via uci.get and lists IPv4 metrics in ascending order. Failover priority can override main route metrics when all candidates are covered. Without live health data this remains an estimate. Equal metrics remain ambiguous. Interface names and protocols are hints. A tower indicates a cellular route with no signal or technology reading. Policy routing can override the main route. Status fields refresh every 30 seconds in the foreground or 10 seconds with background checks enabled. Interface availability alone does not establish the selected WAN. The last working native su syntax is remembered, with su 0 sh -c tried first on a fresh install. Missing or denied optional methods do not imply a bad login. Record the results before switching providers. Share only status text, never passwords or session IDs.
 7. Optionally start background checks and allow notifications. Checks run every 30 seconds while connected. Tap a notification to review a changed router. Stop checks in the app. Settings survive restarts. Start once on v0.22 or later to remember your choice across reboots.
 
 | Provider | Local HTTPS path | Test |
@@ -97,7 +128,7 @@ Park before testing. No router login is required. Select **Placement → Automat
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.24.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v1.0.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 

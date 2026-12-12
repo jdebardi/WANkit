@@ -331,7 +331,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.24",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v1.0",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -364,6 +364,19 @@ public class Main extends Activity {
             row(box,"Router address",m.auto?"Default gateway":"Fixed IPv4",m.ip.isEmpty()?"Waiting":m.ip,MINT,this::address);
             row(box,"API provider",Api.labels()[m.mode],"",MINT,()->dialogs().providers());
             space(box,16);text(box,m.status+(m.direct?"\nInternet via USB modem • "+m.watcher.primary:""),16,MUTED);space(box,14);
+            if(!demo&&Rpc.signalDenied(m.details)){
+                text(box,"OpenWrt denied access to cellular signal readings. Your router can still report the WAN route.",16,MUTED);
+                action(box,"How to enable signal readings",false,()->{
+                    try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/jdebardi/WANkit#openwrt-cellular-signal")));}
+                    catch(android.content.ActivityNotFoundException e){
+                        new AlertDialog.Builder(this).setTitle("OpenWrt cellular signal")
+                            .setMessage("On another device, open github.com/jdebardi/WANkit and see OpenWrt cellular signal.")
+                            .setPositiveButton("OK",null).show();
+                    }
+                });
+                space(box,14);
+            }
             if(m.direct){
                 int usbFrame=Direct.frame(m.usbReading);
                 LinearLayout live=panel(box,true);icon(live,Frames.signal[usbFrame]);
