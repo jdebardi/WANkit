@@ -222,7 +222,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.16",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.17",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){

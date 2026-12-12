@@ -45,8 +45,18 @@ for level in range(5):
     paths=['M8 20Q11 18 14 20L11 24Z','M5 16Q11 12 17 16L15 19Q11 16 7 19Z','M2 12Q8 8 14 10V13Q9 11 4 15Z','M0 8Q6 4 14 5V8Q7 7 2 11Z']
     vector('wr'+str(level),[('M16 1H23V8H21L24 12H21L18 8V12H16Z M18 3V6H21V3Z',1)]+[(p,1 if i<level else .28) for i,p in enumerate(paths)])
 vector('monitor_dot',[('M9 9H15V15H9Z',1)])
-with open('res/drawable/brand.xml','w') as f:
-    f.write('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#101E28" android:pathData="M0 0H48V48H0Z"/><path android:fillColor="#67F5CE" android:pathData="M6 15H12L17 28L22 18H26L31 28L37 11H43L34 36H28L24 27L20 36H14Z"/></vector>')
+# Adaptive launcher, centred inside the circular safe area.
+five_g='M33 31H52V36H39V40H46Q53 40 53 47Q53 55 46 55H33V50H46Q48 50 48 47.5Q48 45 46 45H33Z M75 31V36H65Q61 36 61 40V46Q61 50 65 50H70V46H65V41H76V55H64Q55 55 55 46V40Q55 31 64 31Z'
+steps=' '.join(f'M{x} 75V{y+1}q0 -1 1 -1h5q1 0 1 1V75q0 1 -1 1h-5q-1 0 -1 -1Z' for x,y in zip([32,41,50,59,68],[71,68,65,62,59]))
+mark=f'<path android:fillColor="#F4FCFF" android:pathData="{five_g}"/><path android:fillColor="#67F5CE" android:pathData="{steps}"/>'
+def brand_asset(name,content):
+    with open('res/drawable/'+name+'.xml','w') as f:
+        f.write('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">'+content+'</vector>')
+brand_asset('launcher_fg',mark)
+brand_asset('launcher_bg','<path android:fillColor="#101E28" android:pathData="M0 0H108V108H0Z"/>')
+brand_asset('brand','<path android:fillColor="#101E28" android:pathData="M0 0H108V108H0Z"/><group android:pivotX="54" android:pivotY="54" android:scaleX="1.8" android:scaleY="1.8">'+mark+'</group>')
+with open('res/drawable/launcher.xml','w') as f:
+    f.write('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/launcher_bg"/><foreground android:drawable="@drawable/launcher_fg"/></adaptive-icon>')
 # Five columns per glyph. Each bit is a row in the Wi-Fi marker.
 alphabet=[
  [126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,34,28],

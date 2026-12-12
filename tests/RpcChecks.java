@@ -86,6 +86,14 @@ public class RpcChecks {
         routes.getJSONObject(2).put("up",false);
         generic.verify(sid,true);
         check(generic.wan.select(null,0).label.startsWith("Cellular"));
+        check(generic.radio==null);
+        routes.getJSONObject(3).put("data",new JSONObject("{radio:{rat:LTE,rsrp:-103,operator:Vodafone},password:private}"));
+        String metadata=generic.verify(sid,true);
+        check(!metadata.contains("private")&&metadata.contains("Interface radio"));
+        check(generic.radio.tech==2&&generic.radio.bars==3&&generic.radio.provider==2);
+        routes.getJSONObject(2).put("up",true);
+        generic.verify(sid,true);
+        check(generic.radio==null);
         check(new OpenRoutes(new JSONArray("["+wifiRoute+","+modemRoute.replace("20","10")+"]")).select(null).frame==540);
         check(new OpenRoutes(new JSONArray("["+wifiRoute.replace("mask:0","mask:0,table:100")+"]")).select(null).frame==6);
         check(new OpenRoutes(new JSONArray("["+wifiRoute.replace("mask:0","mask:24")+"]")).select(null).frame==6);

@@ -119,7 +119,13 @@ final class Rpc {
             if(ubus&&wan.routes!=null){
                 OpenRoutes routes=wan.routes;
                 message+=routes.report();
-                if(!routes.device().isEmpty()){
+                int frame=wan.select(radio,0).frame;
+                if(frame>=9&&frame<534){
+                    if(radio==null){
+                        radio=routes.interfaceRadio();
+                        message+="\nInterface radio • "+(radio==null?"No recognised fields":radio.label());
+                    }
+                }else if(!routes.device().isEmpty()){
                     try{
                         routes.wireless(call(sid,"network.wireless","status",new JSONObject()));
                         message+="\nnetwork.wireless.status • OK";

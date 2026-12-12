@@ -26,6 +26,9 @@ final class Radio {
         if(list==null||list.length()!=1)return null;
         JSONObject m=list.optJSONObject(0);
         if(m==null)return null;
+        return fields(m);
+    }
+    static Radio fields(JSONObject m){
         Radio r=new Radio();
         JSONObject s=m.optJSONObject("simcard");
         if(s==null)s=m;
@@ -35,7 +38,7 @@ final class Radio {
         String id=value(m,"current_sim","sim_slot","slot");
         if(id.isEmpty())id=value(s,"slot","sim_slot","sim_id");
         if(id.matches("(?i)(sim *)?[12]"))r.sim=id.endsWith("1")?1:2;
-        String band=(value(s,"band")+" "+value(s,"network_type","mode","network")
+        String band=(value(s,"band")+" "+value(s,"network_type","access_technology","rat","mode","network")
                 +" "+value(signal,"network_type","type","mode")+" "+value(m,"network_type","mode")).toUpperCase(Locale.ROOT);
         if(band.contains("5G")||band.contains("NR5")||band.matches(".*\\bNR\\b.*"))r.tech=4;
         else if(band.contains("LTE-A")||band.contains("4G+"))r.tech=3;

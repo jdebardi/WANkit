@@ -12,10 +12,26 @@ final class OpenRoutes {
     private boolean station;
     private final StringBuilder report=new StringBuilder();
 
+    private final Map<String,JSONObject> metadata=new HashMap<>();
+    Radio interfaceRadio(){
+        if(best==null||tied)return null;
+        String id=best.optString("interface","");
+        for(String key:new String[]{id,member(id)}){
+            JSONObject data=metadata.get(key);
+            if(data==null)continue;
+            for(JSONObject src:new JSONObject[]{data.optJSONObject("modem"),data.optJSONObject("radio"),data}){
+                if(src==null)continue;
+                Radio r=Radio.fields(src);
+                if(r.tech!=0||r.bars!=6||r.provider!=0||r.sim!=0)return r;
+            }
+        }
+        return null;
+    }
     OpenRoutes(JSONArray list){
         for(int i=0;i<list.length();i++){
             JSONObject o=list.optJSONObject(i);
             if(o==null||!o.optBoolean("up"))continue;
+            if(o.optJSONObject("data")!=null)metadata.put(o.optString("interface",""),o.optJSONObject("data"));
             JSONArray routes=o.optJSONArray("route");
             if(routes==null)continue;
             for(int j=0;j<routes.length();j++){
