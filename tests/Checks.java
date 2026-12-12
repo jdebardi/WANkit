@@ -12,6 +12,8 @@ public class Checks {
         check(Port.parse("WK:port=ttyUSB7\nWK:busy").contains("No commands sent"));
         check(Port.parse("WK:ok\n+CSQ: 19,99\n+QNWINFO: \"FDD LTE\",\"23415\"").equals("AT OK • 4G • CSQ 19/31"));
         check(!Port.parse("private\nWK:driver=option\nWK:node").contains("private"));
+        for(String rat:new String[]{"GSM","EDGE","GPRS"})
+            check(Port.parse("WK:driver=option\nWK:port=ttyUSB2\nWK:ok\n+CSQ: 12,99\n+QNWINFO: \""+rat+"\"").equals("driver=option • port=ttyUSB2 • AT OK • 2G • CSQ 12/31"));
         String fixed="192.168.8.1", gw="10.0.1.1";
         check(Address.target(true,fixed,gw).equals(gw));
         check(Address.target(false,fixed,gw).equals(fixed));

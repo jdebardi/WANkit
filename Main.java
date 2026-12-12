@@ -182,7 +182,7 @@ public class Main extends Activity {
         else action(h,m.background?"Stop background checks":"Start background checks",!m.background,this::toggle);
         space(left,14);
         row(left,demo?"Spitz AX  ·  Demo":m.ip.isEmpty()?"Waiting for network":m.ip,
-            demo?"Sample readings":m.api.label()+"   ·   "+m.transport,demo?"Demo":m.background?"Monitoring":"App only",MINT,()->go(demo?MAP:CONNECT));
+            demo?"Sample readings":m.api.label()+"   ·   "+m.transport,demo?"Demo":m.background?"Background active":"Foreground only",MINT,()->go(demo?MAP:CONNECT));
         space(grid,18);LinearLayout right=card(grid);if(wide)flex(right);
         eyebrow(right,"CONNECTIONS   /   "+links.mode.toUpperCase(java.util.Locale.ROOT));
         space(right,8);inventory(right,false);space(right,16);
@@ -222,7 +222,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.17",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.18",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){

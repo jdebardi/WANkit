@@ -6,16 +6,16 @@ WANkit is a lightweight WAN monitor for Android head units. It’s designed to s
 
 ## Dashboard and setup
 
-Install v0.17 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
+Install v0.18 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
 
 1. Choose the default gateway or save a fixed IP. Check the API, confirm the router fingerprint and sign in.
 2. Review detected interfaces. Tap a row to name it, override the type, hide it or reset the mapping. Mappings are local to the trusted certificate. Priorities remain router-controlled. A hidden preferred link keeps a generic indicator rather than promoting a backup.
 3. Choose icon placement, operator visibility, SIM number and an A–Z Wi-Fi marker. The preview uses examples. These settings apply across routers, including when edited from demo mode.
-4. Start background checks. Use **Settings → Diagnostics** to reach the original test screen, including USB diagnostics, router pairing and the fixed 20-second icon test. That test uses its original sample icons.
+4. **Foreground only** means checks run while WANkit is open. Start background checks to switch to **Background active** and keep the indicators updated after leaving the app. Use **Settings → Diagnostics** to reach the original test screen, including USB diagnostics, router pairing and the fixed 20-second icon test. That test uses its original sample icons.
 
 Wi-Fi, cellular and Ethernet 1/2 have dedicated symbols. USB tethering, satellite, VPN and other types use a generic symbol. A type override cannot supply missing signal data. Generic OpenWrt discovery uses available default routes and recognised failover members. Interfaces absent from both sources may be missing from the inventory.
 
-**Version 0.17** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
+**Version 0.18** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
 
 ### Live modem indicator
 
@@ -73,7 +73,7 @@ Park before testing. No router login is required. Select **Placement → Automat
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.17.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.18.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 
