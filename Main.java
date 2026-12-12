@@ -166,10 +166,11 @@ public class Main extends Activity {
         String id=links.selected;
         int frame=selected==null?6:selected.frame;
         eyebrow(h,demo?"SIMULATED WAN":id.isEmpty()?"ROUTER STATUS":"PREFERRED WAN");
-        h.addView(new Signal(this,frame,radio==null?0:radio.bars),-1,dp(wide?148:120));
+        h.addView(new Signal(this,frame,radio==null?6:radio.bars),-1,dp(wide?148:120));
         String heading=!id.isEmpty()?title(id):selected==null?"Router connection":selected.label.split(" • ")[0];
         text(h,heading,30,INK);space(h,8);
         String detail=selected==null?m.status:selected.label;
+        if(frame>=9&&frame<534&&radio==null)detail="Cellular route • Signal and network type unavailable";
         if(frame>=9&&frame<534&&radio!=null){
             int why=detail.indexOf(" • ");
             detail=radio.label()+(why<0?"":"\n"+detail.substring(why+3));
@@ -221,7 +222,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.15",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.16",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -360,7 +361,13 @@ public class Main extends Activity {
             paint.setStrokeWidth(3);paint.setColor(0x665df0ce);
             for(int i=-12;i<=12;i++)if(Math.abs(i)>6)c.drawLine(i*10,-2,i*10,2,paint);
             paint.setColor(MINT);paint.setStrokeWidth(7);
-            if(frame>=9&&frame<534){
+            if(frame>=9&&frame<534&&bars==6){
+                c.drawPoint(0,-9,paint);
+                for(int side:new int[]{-1,1}){
+                    c.drawLine(0,-4,side*12,31,paint);
+                    for(int r:new int[]{16,30})c.drawArc(-r,-9-r,r,-9+r,side==1?-44:136,88,false,paint);
+                }
+            }else if(frame>=9&&frame<534){
                 for(int i=0;i<5;i++){paint.setColor(i<bars&&bars<6?MINT:0xff39545c);c.drawLine(i*15-30,26,i*15-30,12-i*11,paint);}
             }else if(frame==539||frame==541){
                 for(int s:new int[]{1,-1}){

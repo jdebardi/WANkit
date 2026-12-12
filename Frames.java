@@ -25,7 +25,7 @@ final class Frames {
         }
         int[] operators={0,R.drawable.operator1,R.drawable.operator2,R.drawable.op_o2,R.drawable.op_three};
         for(int i=9;i<534;i++){
-            titles[i]="Cellular IPv4";
+            titles[i]=((i-9)/5)%7==6?"Cellular • signal unavailable":"Cellular IPv4";
             signal[i]=RadioIds.ids[(i-9)/5];
             spn[i]=operators[(i-9)%5];
         }

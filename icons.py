@@ -33,7 +33,11 @@ for sim,num in enumerate(['','M0 15L3 13H5V23H2V16H0Z','M0 13H7V19H2V21H7V23H0V1
             ids.append('R.drawable.'+icon)
             bars=[(f'M{8+i*3.25} 23v-{3+i*2}h2.5v{3+i*2}Z',1 if i<n else .22) for i in range(5)]
             if n==6:bars=[('M12 13H20V19H17V20H15V17H18V15H12Z M15 21H17V23H15Z',1)]
-            vector(icon,[(top+' '+num,1)]+bars)
+            if tech==0 and n==6:
+                tower='M12 5A3 3 0 1 1 11.99 5Z M11 12H13L17 23H14L12 16L10 23H7Z M6 3Q1 8 6 13L8 11Q5 8 8 5Z M18 3Q23 8 18 13L16 11Q19 8 16 5Z M3 0Q-3 8 3 16L5 14Q0 8 5 2Z M21 0Q27 8 21 16L19 14Q24 8 19 2Z'
+                vector(icon,[(tower,1)]+([(num,1)] if num else []))
+            else:
+                vector(icon,[(top+' '+num,1)]+bars)
 open('out/generated/RadioIds.java','w').write('package com.jdebardi.wankit; final class RadioIds { static final int[] ids={'+','.join(ids)+'}; }')
 vector('eth1',[('M1 15L7 9V13H17V9L23 15L17 21V17H7V21Z M9 3L12 1H14V10H11V5H9Z',1)])
 vector('multi',[('M1 5H15V1L23 7L15 13V9H1Z M23 15H9V11L1 17L9 23V19H23Z',1)])

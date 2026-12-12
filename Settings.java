@@ -52,11 +52,25 @@ final class Settings {
         usb.setVisibility(View.GONE);
         Button probe=button("Test Quectel signal once",null);
         TextView reading=text("",16);
+        Button serial=button("Test Quectel serial port via root",null);
+        serial.setVisibility(View.GONE);
+        serial.setOnClickListener(v->new AlertDialog.Builder(activity).setTitle("Test interface 2 via native su?")
+            .setMessage("While parked, check the Quectel serial driver and query signal once if the port appears free. This can briefly affect serial communication. No driver is detached.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Test once",(d,i)->{
+                if(!probe.isEnabled())return;
+                serial.setEnabled(false);probe.setEnabled(false);reading.setText("Checking serial port…");
+                int method=activity.getSharedPreferences("placement",0).getInt("workingSu",1);
+                new Thread(()->{
+                    String result=Port.run(method);
+                    activity.runOnUiThread(()->{reading.setText(result);probe.setEnabled(true);serial.setEnabled(true);});
+                }).start();
+            }).show());
         probe.setVisibility(View.GONE);reading.setVisibility(View.GONE);
         usbTest=new UsbTest(activity,probe,reading);
         button("Scan USB modem",v->{
             scanning=!scanning;
             if(!scanning)usbTest.cancel();
+            serial.setVisibility(scanning?View.VISIBLE:View.GONE);
             probe.setVisibility(scanning?View.VISIBLE:View.GONE);
             reading.setVisibility(scanning?View.VISIBLE:View.GONE);
             ((Button)v).setText(scanning?"Close USB scan":"Scan USB modem");

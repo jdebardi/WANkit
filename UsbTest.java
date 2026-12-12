@@ -84,7 +84,7 @@ final class UsbTest {
             UsbDeviceConnection c=manager.openDevice(d);
             if(c==null)return "USB open failed.";
             try{
-                if(!c.claimInterface(f,false))return "Interface 2 busy or unavailable. Driver left attached.";
+                if(!c.claimInterface(f,false))return "Cannot claim interface 2. Try the separate root serial test.";
                 try{
                     if(query(c,in,out,"AT")==null)return "Interface 2 opened • no AT acknowledgement";
                     String csq=query(c,in,out,"AT+CSQ");
