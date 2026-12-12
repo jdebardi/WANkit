@@ -2,7 +2,13 @@
 
 A lightweight Android app for Oceanlink Pulse. The goal is to show the active WAN, cellular signal and network technology, Ethernet port or Wi-Fi strength from a GL.iNet router in the Android status bar.
 
-## v0.4 • GL.iNet and OpenWrt connection tests
+## v0.5 • USB modem diagnostics
+
+While parked, tap **Scan USB modem** with the enclosure connected. The inventory refreshes every three seconds while visible. Copy the result or take a screenshot. It lists USB vendor/product IDs, interface numbers, class/subclass/protocol and bulk endpoint directions. No serial numbers, SIM identifiers or credentials are collected by this scan.
+
+The Ethernet arrows describe the local link. They do not identify the upstream technology. Quectel 2c7c:0125 is shared across models. Interface 2 with a vendor-specific class and both bulk directions is a candidate only. The scan never opens a device, claims an interface, detaches a driver or sends AT commands. It does not read live signal strength or alter Android's Ethernet icon.
+
+## GL.iNet and OpenWrt connection tests
 
 Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app checks the local connection and tests authenticated access. The WAN icons are still simulations. Router compatibility and system icon placement need hardware testing.
 

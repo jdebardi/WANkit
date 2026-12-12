@@ -13,7 +13,7 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);
   LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(48,32,48,32);
   scroll.addView(box);setContentView(scroll);
-  TextView title=new TextView(this);title.setTextSize(26);title.setText("Pulse WAN   /   Router");box.addView(title);
+  TextView title=new TextView(this);title.setTextSize(26);title.setText("Pulse WAN   /   Diagnostics");box.addView(title);
   settings=new Settings(this,box);
   TextView info=new TextView(this);info.setTextSize(17);info.setText("Park before testing. Watch the status bar for 5G, Ethernet 2 and Wi-Fi R, five seconds each. Simulated data only. Root mode requests su and removes its test slot at the end. If an icon sticks, reboot Pulse.");box.addView(info);
   Button normal=new Button(this),root=new Button(this);

@@ -33,6 +33,13 @@ public class Checks {
         for(String invalid:new String[]{"//evil","/../rpc","/@evil","http://example.org","/rpc?foo"}){
             try{new Api(true,443,invalid);throw new AssertionError();}catch(IllegalArgumentException expected){n++;}
         }
+        check(UsbProfile.candidate(0x2c7c,0x0125,2,255,true,true));
+        check(!UsbProfile.candidate(0x2c7c,0x0125,4,255,true,true));
+        check(!UsbProfile.candidate(0x2c7c,0x0125,2,10,true,true));
+        check(!UsbProfile.candidate(0x2c7c,0x0125,2,255,false,true));
+        check(!UsbProfile.candidate(0x2c7c,0x0125,2,255,true,false));
+        check(!UsbProfile.candidate(0,0x0125,2,255,true,true));
+        check(!UsbProfile.candidate(0x2c7c,1,2,255,true,true));
         System.out.println(n+" checks passed");
     }
 }

@@ -11,7 +11,16 @@ final class Settings {
     private final Activity activity;
     private final Monitor monitor;
     private final LinearLayout box;
-    private final TextView report;
+    private final TextView report,usb;
+    private boolean scanning;
+    private final Runnable rescan=new Runnable(){
+        public void run(){
+            if(!scanning)return;
+            String data=UsbScan.read(activity);
+            if(!data.contentEquals(usb.getText()))usb.setText(data);
+            usb.postDelayed(this,3000);
+        }
+    };
     private final Button provider;
     private final TextView gateway, target, status, identity;
     private final Switch dynamic;
@@ -37,6 +46,17 @@ final class Settings {
         this.activity=activity;
         this.box=box;
         monitor=Monitor.get(activity);
+        usb=text("",15);
+        usb.setTextIsSelectable(true);
+        usb.setVisibility(View.GONE);
+        button("Scan USB modem",v->{
+            scanning=!scanning;
+            ((Button)v).setText(scanning?"Close USB scan":"Scan USB modem");
+            usb.setVisibility(scanning?View.VISIBLE:View.GONE);
+            usb.removeCallbacks(rescan);
+            rescan.run();
+        });
+        text("External router",21);
         gateway=text("",16);
         dynamic=new Switch(activity);
         dynamic.setText("Use default gateway");dynamic.setChecked(monitor.auto);
@@ -122,8 +142,9 @@ final class Settings {
             }catch(IllegalArgumentException e){path.setError("Check port (1–65535) and path, e.g. /ubus/");}
         });
     }
-    void start(){monitor.attach(refresh);}
+    void start(){monitor.attach(refresh);if(scanning)rescan.run();}
     void stop(){
+        usb.removeCallbacks(rescan);
         if(dialog!=null) dialog.dismiss();
         monitor.detach(refresh);
     }

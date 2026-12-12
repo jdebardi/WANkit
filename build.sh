@@ -4,7 +4,7 @@ sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 export PATH="$sdk/build-tools/36.0.0:$PATH"
 jar="$sdk/platforms/android-36/android.jar"
 mkdir -p res/drawable out/classes out/check ../outputs
-javac --release 8 -d out/check Api.java Address.java Auth.java tests/Checks.java
+javac --release 8 -d out/check UsbProfile.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.oceanlink.wanprobe.Checks
 if [ -n "${JSON_JAR:-}" ]; then
   javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Rpc.java tests/RpcChecks.java
