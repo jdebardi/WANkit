@@ -1,0 +1,67 @@
+package com.oceanlink.wanprobe;
+import org.json.*;
+
+public class RpcChecks {
+    static int n;
+    static void check(boolean ok){if(!ok)throw new AssertionError("RPC check "+(n+1));n++;}
+    static JSONObject reply(Object result)throws Exception{
+        return new JSONObject().put("jsonrpc","2.0").put("id",1).put("result",result);
+    }
+    static JSONObject success(JSONObject data)throws Exception{
+        return reply(new JSONArray().put(0).put(data));
+    }
+    public static void main(String[] args)throws Exception{
+        String sid="1234567890abcdef1234567890abcdef";
+        Rpc.Wire bus=(method,params)->{
+            JSONArray a=(JSONArray)params;
+            if(method.equals("list")){
+                check(a.length()==1 && Rpc.ANON.equals(a.getString(0)));
+                return reply(new JSONObject());
+            }
+            check(method.equals("call"));
+            String key=a.getString(1)+"/"+a.getString(2);
+            if(key.equals("session/login")){
+                check(a.getString(0).equals(Rpc.ANON));
+                check(a.getJSONObject(3).getString("username").equals("reader"));
+                check(a.getJSONObject(3).getString("password").equals("test"));
+                return success(new JSONObject().put("ubus_rpc_session",sid));
+            }
+            if(!sid.equals(a.getString(0)))return reply(new JSONArray().put(6));
+            check(!params.toString().contains("password"));
+            if(key.equals("network.interface/dump"))
+                return success(new JSONObject().put("interface",new JSONArray()
+                    .put(new JSONObject().put("up",true)).put(new JSONObject().put("up",false))));
+            if(key.equals("iwinfo/devices"))return success(new JSONObject().put("devices",new JSONArray().put("wlan0")));
+            if(key.equals("modem/get_status"))return reply(new JSONArray().put(6));
+            throw new AssertionError(key);
+        };
+        Rpc open=new Rpc(true,false,bus);
+        open.probe();
+        try{open.login("reader","test");throw new AssertionError();}catch(SecurityException expected){n++;}
+        Rpc paired=new Rpc(true,true,bus);
+        check(paired.login("reader","test").equals(sid));
+        String report=paired.verify(sid,true);
+        check(report.contains("1/2") && report.contains("unavailable or denied") && report.contains("1 reported"));
+        try{paired.verify("expired",false);throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        Rpc.Wire gl=(method,params)->{
+            check(!params.toString().contains("Hello world!"));
+            if(method.equals("challenge"))return reply(new JSONObject().put("alg",1).put("salt","saltstri")
+                    .put("nonce","123456789abcdef").put("hash-method","sha256"));
+            if(method.equals("login")){
+                check(((JSONObject)params).getString("hash").equals("50be48fb6c68bbfb63b94806c23dafba29e1ec15da99042a2f5c3d55429f8e22"));
+                return reply(new JSONObject().put("sid","abc"));
+            }
+            check(((JSONArray)params).getString(0).equals("abc"));
+            return reply(new JSONObject().put("modems",new JSONArray().put(new JSONObject())));
+        };
+        new Rpc(false,false,gl).probe();
+        Rpc nativeApi=new Rpc(false,true,gl);
+        check(nativeApi.login("root","Hello world!").equals("abc"));
+        check(nativeApi.verify("abc",true).contains("1 reported"));
+        Rpc broken=new Rpc(true,false,(m,p)->new JSONObject());
+        try{broken.probe();throw new AssertionError();}catch(Rpc.Protocol expected){n++;}
+        Rpc denied=new Rpc(true,true,(m,p)->reply(new JSONArray().put(6)));
+        try{denied.login("reader","test");throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        System.out.println(n+" RPC checks passed");
+    }
+}

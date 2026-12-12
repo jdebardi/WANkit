@@ -27,11 +27,29 @@ final class Monitor implements Gateway.Listener {
     private boolean paused;
     private volatile int generation;
     private String session;
-    private final Runnable retry=()->run(null);
+    int mode;
+    Api api,custom;
+    String results="",details="";
+    private final Runnable retry=()->run(null,null,false);
+    String user(){return prefs.getString(api.key()+"user","root");}
+    private String saved(Api a){return prefs.getString(a.key()+"pin","");}
+    private void select(Api a){api=a;trusted=saved(a);}
+    void change(int index,Api endpoint){
+        mode=index;
+        if(index==4) custom=endpoint;
+        select(endpoint);
+        prefs.edit().putInt("mode",mode).putBoolean("customUbus",custom.ubus)
+            .putInt("port",custom.port).putString("path",custom.path).apply();
+        paused=false;
+        restart();
+    }
 
     private Monitor(Context context) {
         prefs=context.getSharedPreferences("router",0);
-        trusted=prefs.getString("pin","");
+        mode=prefs.getInt("mode",0);
+        custom=new Api(prefs.getBoolean("customUbus",true),prefs.getInt("port",8443),prefs.getString("path","/ubus/"));
+        select(mode==4?custom:mode==0?Api.GL:Api.defaults[mode-1]);
+        if(mode==0) for(Api a:Api.defaults) if(!saved(a).isEmpty()){select(a);break;}
         fixed=prefs.getString("fixed","");
         auto=prefs.getBoolean("auto",true);
         watcher=new Gateway(context,this);
@@ -54,6 +72,7 @@ final class Monitor implements Gateway.Listener {
     void publish(){ for(Runnable r:new HashSet<>(listeners)) r.run(); }
     private void reset(){
         generation++;
+        results=details="";
         ui.removeCallbacks(retry);
         busy=false;
         candidate="";
@@ -83,88 +102,134 @@ final class Monitor implements Gateway.Listener {
         reset();
         trusted="";
         paused=false;
-        prefs.edit().remove("pin").remove("secret").apply();
-        worker.execute(()->{try{Vault.clear();}catch(Exception ignored){}});
-        status="Router and saved sign-in removed.";
+        String key=api.key();
+        prefs.edit().remove(key+"pin").remove(key+"secret").remove(key+"user").apply();
+        worker.execute(()->{try{Vault.clear(key);}catch(Exception ignored){}});
+        status="Removed sign-in for "+api.label();
         publish();
     }
-    void test(){paused=false;run(null);}
-    void approve(String expected,String password) {
+    void test(){paused=false;run(null,null,true);}
+    void approve(String expected,String user,String password) {
         if(expected.isEmpty() || !expected.equals(candidate) || busy) return;
         paused=false;
-        run(password);
+        run(user,password,true);
     }
-    private void run(String password) {
+    private static String failure(Exception e){
+        if(e instanceof Router.HttpStatus)return "HTTP "+((Router.HttpStatus)e).code+" over HTTPS";
+        if(e instanceof SSLException) return "TLS failed";
+        if(e instanceof Rpc.Protocol || e instanceof JSONException) return "no compatible RPC reply";
+        return "HTTPS unavailable";
+    }
+    private void run(String account,String password,boolean manual) {
         if(network==null || ip.isEmpty() || busy || listeners.isEmpty()) return;
         ui.removeCallbacks(retry);
         busy=true;
         int token=++generation;
-        String host=ip, pin=password==null?trusted:candidate, previous=session;
-        String secret=prefs.getString("secret","");
+        String host=ip, previous=session, approval=candidate;
+        Api current=api;
+        boolean scan=mode==0 && password==null && (manual || previous==null);
         Network lan=network;
         candidate="";
+        if(manual){details="";if(password==null)results="";}
         status="Checking "+host+"…";
         publish();
         worker.execute(()->{
             try {
-                // Reuse the session without requesting a fresh nonce each interval.
-                if(password==null && previous!=null && !pin.isEmpty()){
+                if(!manual && previous!=null && !saved(current).isEmpty()){
                     try {
-                        new Router(lan,host,pin).verify(previous);
-                        ui.post(()->{
-                            if(token==generation) finish("Connected • certificate and sign-in verified",30000);
-                        });
+                        String summary=new Router(lan,host,saved(current),current).rpc.verify(previous,false);
+                        ui.post(()->{if(token==generation) finish(summary,30000);});
                         return;
-                    } catch(SSLException | Router.Rejected reconnect) {
-                        // Recheck the identity before starting another login.
+                    } catch(SSLException | Rpc.Rejected reconnect) {
+                        // Check identity before trying to log in again.
                     }
                 }
-                Router probe=new Router(lan,host,null);
-                probe.challenge();
-                if(token!=generation) return;
-                String seen=probe.seen;
+                Api[] endpoints=scan?Api.defaults:new Api[]{current};
+                Api[] found=new Api[endpoints.length];
+                boolean[] matches=new boolean[endpoints.length];
+                Map<String,String> certs=new HashMap<>();
+                StringBuilder report=new StringBuilder();
+                for(int i=0;i<endpoints.length;i++){
+                    if(token!=generation)return;
+                    Api a=endpoints[i];
+                    report.append(a.label()).append(" • ");
+                    try{
+                        Router probe=new Router(lan,host,null,a);
+                        probe.rpc.probe();
+                        found[i]=a;
+                        certs.put(a.key(),probe.seen);
+                        matches[i]=Address.matches(saved(a),probe.seen);
+                        report.append(matches[i]?"trusted API":saved(a).isEmpty()?"API found":"certificate changed");
+                    }catch(Exception e){report.append(failure(e));}
+                    report.append('\n');
+                }
+                if(token!=generation)return;
+                Api chosen=Api.choose(found,matches);
+                ui.post(()->{
+                    if(token!=generation)return;
+                    if(password==null)results=report.toString().trim();
+                    if(chosen==null){
+                        session=null;
+                        finish("No compatible HTTPS endpoint. HTTP sign-in blocked.",30000);
+                    } else {select(chosen);publish();}
+                });
+                if(chosen==null)return;
+                String pin=password==null?saved(chosen):approval;
+                String seen=certs.get(chosen.key());
                 if(!Address.matches(pin,seen)){
                     ui.post(()->{
-                        if(token!=generation) return;
-                        candidate=seen;
+                        if(token!=generation)return;
                         session=null;
-                        finish(trusted.isEmpty()?"GL.iNet-compatible API found. Review the certificate.":
-                                "Unfamiliar certificate. Sign-in blocked.",0);
+                        candidate=seen;
+                        finish(pin.isEmpty()?"Review the certificate to sign in.":"Unfamiliar certificate. Sign-in blocked.",0);
                     });
                     return;
                 }
-                Router client=new Router(lan,host,pin);
-                if(token!=generation) return;
-                final String valid=client.login(password==null?Vault.read(pin,secret):password);
-                if(token!=generation) return;
-                client.verify(valid);
+                if(token!=generation)return;
+                String key=chosen.key();
+                String username=password==null?prefs.getString(key+"user","root"):account;
+                Router client=new Router(lan,host,pin,chosen);
+                String secret=prefs.getString(key+"secret","");
+                String pass=password==null?Vault.read(key,chosen.binding(pin,username),secret):password;
+                if(token!=generation)return;
+                String valid=client.rpc.login(username,pass);
+                if(token!=generation)return;
+                String summary;
+                try{summary=client.rpc.verify(valid,true);}
+                catch(Rpc.Rejected limited){
+                    ui.post(()->{if(token==generation){
+                        session=null;paused=true;
+                        finish("Login succeeded. Status access denied or unavailable.",0);
+                    }});
+                    return;
+                }
+                final String result=summary;
                 ui.post(()->{
-                    if(token!=generation) return;
+                    if(token!=generation)return;
                     if(password!=null){
-                        try {
-                            String encrypted=Vault.save(pin,password);
-                            prefs.edit().putString("pin",pin).putString("secret",encrypted).apply();
+                        try{
+                            String encrypted=Vault.save(key,chosen.binding(pin,username),password);
+                            prefs.edit().putString(key+"pin",pin).putString(key+"user",username)
+                                .putString(key+"secret",encrypted).apply();
                             trusted=pin;
-                        } catch(Exception e){finish("Could not save sign-in in Android Keystore.",0);return;}
+                        }catch(Exception e){finish("Could not save sign-in in Android Keystore.",0);return;}
                     }
                     session=valid;
-                    finish("Connected • certificate and sign-in verified",30000);
+                    int split=result.indexOf('\n');
+                    details=split<0?"":result.substring(split+1);
+                    finish(split<0?result:result.substring(0,split),30000);
                 });
             } catch(Exception e){
                 ui.post(()->{
-                    if(token!=generation) return;
+                    if(token!=generation)return;
                     session=null;
-                    if(e instanceof Router.Rejected){
+                    if(e instanceof Rpc.Rejected){
                         paused=true;
-                        candidate=pin;
-                        finish("Sign-in or status request rejected. Check the password or forget the router to pair again.",0);
-                    } else if(e instanceof SSLException)
-                        finish("HTTPS verification failed. No HTTP fallback. Check the router certificate and local HTTPS settings.",30000);
-                    else if(e instanceof Router.Protocol || e instanceof JSONException)
-                        finish("No compatible GL.iNet API response on HTTPS /rpc.",60000);
-                    else if(e instanceof GeneralSecurityException)
-                        finish("Unsupported login challenge or unavailable Keystore. Check firmware or pair again.",0);
-                    else finish("Cannot reach HTTPS on port 443. Check the IP and local admin access. HTTP sign-in is blocked.",30000);
+                        candidate=password==null?trusted:approval;
+                        finish("Login rejected. Check credentials or RPC permissions.",0);
+                    } else if(e instanceof GeneralSecurityException)
+                        finish("Unsupported challenge or unavailable Keystore. Check firmware or pair again.",0);
+                    else finish(failure(e)+". No HTTP fallback.",30000);
                 });
             }
         });

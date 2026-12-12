@@ -1,0 +1,98 @@
+package com.oceanlink.wanprobe;
+
+import java.io.IOException;
+import org.json.*;
+
+final class Rpc {
+    static final String ANON="00000000000000000000000000000000";
+    static class Rejected extends IOException {}
+    static class Protocol extends IOException {}
+    interface Wire {JSONObject post(String method,Object params) throws Exception;}
+    private final Wire wire;
+    private final boolean ubus, paired;
+    Rpc(boolean ubus,boolean paired,Wire wire){
+        this.ubus=ubus;this.paired=paired;this.wire=wire;
+    }
+    private static JSONArray args(String sid,String service,String action,JSONObject body){
+        return new JSONArray().put(sid).put(service).put(action).put(body);
+    }
+    private JSONObject challenge() throws Exception {
+        JSONObject reply=wire.post("challenge",new JSONObject().put("username","root"));
+        JSONObject data=reply.getJSONObject("result");
+        if(data.getString("nonce").isEmpty() || data.getString("salt").isEmpty()
+                || data.getInt("alg")<1) throw new Protocol();
+        return data;
+    }
+    void probe() throws Exception {
+        if(!ubus){challenge();return;}
+        JSONObject reply=wire.post("list",new JSONArray().put(ANON));
+        if(!"2.0".equals(reply.optString("jsonrpc")) || reply.optInt("id",-1)!=1)
+            throw new Protocol();
+        Object result=reply.opt("result");
+        if(result instanceof JSONObject || result instanceof JSONArray) return;
+        // Some rpcd configurations reject anonymous lists. Check for ubus status framing.
+        JSONObject check=wire.post("call",args(ANON,"session","access",new JSONObject()
+                .put("scope","ubus").put("object","network.interface").put("function","dump")));
+        JSONArray status=check.optJSONArray("result");
+        if(status==null || !(status.opt(0) instanceof Number)) throw new Protocol();
+    }
+    private JSONObject call(String sid,String service,String method,JSONObject body) throws Exception {
+        if(!paired) throw new SecurityException();
+        JSONObject reply=wire.post("call",args(sid,service,method,body));
+        if(!reply.isNull("error")) throw new Rejected();
+        if(!ubus) return reply.getJSONObject("result");
+        JSONArray result=reply.getJSONArray("result");
+        if(result.getInt(0)!=0) throw new Rejected();
+        return result.getJSONObject(1);
+    }
+    String login(String user,String password) throws Exception {
+        if(!paired) throw new SecurityException();
+        if(ubus){
+            String sid=call(ANON,"session","login",new JSONObject().put("username",user)
+                    .put("password",password)).getString("ubus_rpc_session");
+            if(!sid.matches("[0-9a-fA-F]{32}") || ANON.equals(sid)) throw new Rejected();
+            return sid;
+        }
+        JSONObject data=challenge();
+        String hash=Auth.response(password,data.getInt("alg"),data.getString("salt"),
+                data.getString("nonce"),data.optString("hash-method","md5"));
+        JSONObject reply=wire.post("login",new JSONObject().put("username","root").put("hash",hash));
+        if(!reply.isNull("error")) throw new Rejected();
+        String sid=reply.getJSONObject("result").getString("sid");
+        if(sid.isEmpty()) throw new Rejected();
+        return sid;
+    }
+    String verify(String sid,boolean details) throws Exception {
+        String message="Connected";
+        if(ubus){
+            try {
+                JSONObject dump=call(sid,"network.interface","dump",new JSONObject());
+                JSONArray interfaces=dump.getJSONArray("interface");
+                int up=0;
+                for(int i=0;i<interfaces.length();i++)
+                    if(interfaces.getJSONObject(i).optBoolean("up")) up++;
+                message+=" • "+up+"/"+interfaces.length()+" interfaces up";
+            } catch(Rejected denied){
+                // Distinguish an expired session from limited read permissions.
+                call(sid,"session","access",new JSONObject().put("scope","ubus")
+                        .put("object","network.interface").put("function","dump"));
+                message+=" • interface dump unavailable";
+            }
+        } else {
+            call(sid,"system","get_info",new JSONObject());
+            message+=" • system info OK";
+        }
+        if(details){
+            for(String[] action:new String[][]{{"modem","get_status"},{"iwinfo","devices"}}){
+                message+="\n"+action[0]+"."+action[1]+" • ";
+                try{
+                    JSONObject data=call(sid,action[0],action[1],new JSONObject());
+                    JSONArray items=data.optJSONArray(action[0].equals("modem")?"modems":"devices");
+                    message+=items==null?"responded":items.length()+" reported";
+                } catch(Rejected | JSONException unavailable){message+="unavailable or denied";}
+                catch(IOException unavailable){message+="request failed";}
+            }
+        }
+        return message;
+    }
+}

@@ -23,6 +23,16 @@ public class Checks {
             .equals("50be48fb6c68bbfb63b94806c23dafba29e1ec15da99042a2f5c3d55429f8e22"));
         try {Auth.response("test",1,"salt","nonce","unknown");throw new AssertionError();}
         catch(java.security.GeneralSecurityException ok){n++;}
+        check(Api.choose(Api.defaults,new boolean[]{false,true,false})==Api.LUCI);
+        check(Api.choose(Api.defaults,new boolean[]{false,false,false})==Api.GL);
+        check(Api.choose(new Api[]{null,null,Api.OPEN},new boolean[3])==Api.OPEN);
+        check(Api.choose(new Api[3],new boolean[3])==null);
+        check(!Api.GL.binding("cert","root").equals(Api.LUCI.binding("cert","root")));
+        check(!Api.OPEN.binding("cert","reader").equals(Api.LUCI.binding("cert","reader")));
+        check(!Api.OPEN.binding("cert","reader").equals(Api.OPEN.binding("cert","root")));
+        for(String invalid:new String[]{"//evil","/../rpc","/@evil","http://example.org","/rpc?foo"}){
+            try{new Api(true,443,invalid);throw new AssertionError();}catch(IllegalArgumentException expected){n++;}
+        }
         System.out.println(n+" checks passed");
     }
 }

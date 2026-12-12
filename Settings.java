@@ -11,6 +11,8 @@ final class Settings {
     private final Activity activity;
     private final Monitor monitor;
     private final LinearLayout box;
+    private final TextView report;
+    private final Button provider;
     private final TextView gateway, target, status, identity;
     private final Switch dynamic;
     private final EditText fixed;
@@ -61,7 +63,10 @@ final class Settings {
         });
         target=text("",20);
         target.setTextColor(0xff74dfc6);
+        provider=button("API provider",v->providers());
         status=text("",16);
+        report=text("",15);
+        report.setTextIsSelectable(true);
         identity=text("",14);
         test=button("Test connection",v->monitor.test());
         review=button("Review router and sign in",v->pair());
@@ -76,12 +81,46 @@ final class Settings {
             activity.startForegroundService(intent);
         });
         forget=button("Forget router",v->new AlertDialog.Builder(activity)
-            .setMessage("Remove the saved certificate and password and stop background checks?")
+            .setMessage("Forget this endpoint only and stop background checks?")
             .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
                 activity.stopService(new Intent(activity,Watch.class));
                 monitor.forget();
             }).show());
         text("Icon tests",21);
+    }
+    private void providers(){
+        new AlertDialog.Builder(activity).setTitle("API provider")
+            .setSingleChoiceItems(Api.labels(),monitor.mode,(d,i)->{
+                d.dismiss();
+                if(i==4) custom();
+                else monitor.change(i,i==0?Api.GL:Api.defaults[i-1]);
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void custom(){
+        LinearLayout panel=new LinearLayout(activity);
+        panel.setOrientation(1);
+        panel.setPadding(dp(20),0,dp(20),0);
+        CheckBox ubus=new CheckBox(activity);
+        ubus.setText("OpenWrt ubus (off for GL.iNet)");
+        ubus.setChecked(monitor.custom.ubus);
+        panel.addView(ubus);
+        EditText port=new EditText(activity),path=new EditText(activity);
+        port.setInputType(InputType.TYPE_CLASS_NUMBER);
+        port.setHint("HTTPS port");
+        port.setText(String.valueOf(monitor.custom.port));
+        path.setHint("Path starting with /");
+        path.setSingleLine();
+        path.setText(monitor.custom.path);
+        panel.addView(port);panel.addView(path);
+        AlertDialog edit=new AlertDialog.Builder(activity).setTitle("Custom HTTPS endpoint")
+            .setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",null).show();
+        edit.getButton(-1).setOnClickListener(v->{
+            try{
+                monitor.change(4,new Api(ubus.isChecked(),Integer.parseInt(port.getText().toString()),
+                        path.getText().toString().trim()));
+                edit.dismiss();
+            }catch(IllegalArgumentException e){path.setError("Check port (1–65535) and path, e.g. /ubus/");}
+        });
     }
     void start(){monitor.attach(refresh);}
     void stop(){
@@ -100,9 +139,15 @@ final class Settings {
         copy.setEnabled(!monitor.gateway.isEmpty());
         target.setText("Router   "+(monitor.ip.isEmpty()?"No address":monitor.ip));
         status.setText(monitor.status);
-        identity.setText(monitor.trusted.isEmpty()?"No saved router":"Saved SHA-256   "+monitor.trusted.substring(0,16)+"…");
+        provider.setText("API provider   •   "+Api.labels()[monitor.mode]);
+        test.setText(monitor.mode==0?"Test both APIs":"Test connection");
+        report.setText((monitor.results+"\n"+monitor.details).trim());
+        report.setVisibility(report.length()==0?View.GONE:View.VISIBLE);
+        identity.setText(monitor.api.label()+"   •   ");
+        identity.append(monitor.trusted.isEmpty()?"No saved router":"Saved SHA-256   "+monitor.trusted.substring(0,16)+"…");
         test.setEnabled(!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
         review.setVisibility(monitor.candidate.isEmpty()?View.GONE:View.VISIBLE);
+        forget.setEnabled(!monitor.busy);
         forget.setVisibility(monitor.trusted.isEmpty()?View.GONE:View.VISIBLE);
         background.setEnabled(monitor.background || !monitor.trusted.isEmpty());
         background.setText(monitor.background?"Stop background checks":"Start background checks");
@@ -124,23 +169,33 @@ final class Settings {
         fingerprint.setPadding(0,dp(12),0,dp(12));
         fingerprint.setText(pin.replaceAll("(.{16})(?!$)","$1\n"));
         panel.addView(fingerprint);
+        EditText username=new EditText(activity);
+        username.setSingleLine(true);
+        username.setHint("OpenWrt username");
+        username.setText(monitor.api.ubus && pin.equals(monitor.trusted)?monitor.user():"root");
+        if(monitor.api.ubus){
+            explanation.append(" OpenWrt sends the password within the verified TLS connection. Use a read-only account where possible.");
+            panel.addView(username);
+        }
         EditText password=new EditText(activity);
-        password.setHint("Router admin password (root)");
+        password.setHint(monitor.api.ubus?"OpenWrt password":"Router admin password (root)");
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         password.setSaveEnabled(false);
         password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         panel.addView(password);
         ScrollView scroll=new ScrollView(activity);scroll.addView(panel);
-        dialog=new AlertDialog.Builder(activity).setTitle("Trust "+monitor.ip+"?")
+        dialog=new AlertDialog.Builder(activity).setTitle("Trust "+monitor.ip+" • "+monitor.api.label()+"?")
                 .setView(scroll).setPositiveButton("Trust and sign in",null).setNegativeButton("Cancel",null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnDismissListener(d->password.setText(""));
         dialog.show();
         dialog.getButton(-1).setOnClickListener(v->{
+            String user=username.getText().toString().trim();
+            if(user.isEmpty()){username.setError("Username required");return;}
             String value=password.getText().toString();
             if(value.isEmpty()){password.setError("Password required");return;}
             dialog.dismiss();
-            monitor.approve(pin,value);
+            monitor.approve(pin,user,value);
         });
     }
 }

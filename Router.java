@@ -15,20 +15,25 @@ final class Router {
     private final String pin;
     private final SSLSocketFactory factory;
     String seen;
-    static class Rejected extends IOException {}
-    static class Protocol extends IOException {}
+    final Rpc rpc;
+    static final class HttpStatus extends IOException {
+        final int code;
+        HttpStatus(int status){code=status;}
+    }
+
 
     static String fingerprint(X509Certificate cert) throws CertificateException {
         try { return Auth.hex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())); }
         catch(NoSuchAlgorithmException e) { throw new CertificateException(e); }
     }
 
-    Router(Network network, String ip, String pin) throws Exception {
+    Router(Network network, String ip, String pin, Api api) throws Exception {
         this.network=network;
         this.pin=pin;
-        endpoint=new URL("https://"+ip+"/rpc");
+        endpoint=new URL("https",ip,api.port,api.path);
+        rpc=new Rpc(api.ubus,pin!=null,this::post);
         SSLContext tls=SSLContext.getInstance("TLS");
-        // An unpinned instance can only request a public challenge. Never install
+        // An unpinned instance can only send anonymous probes. Never install
         // this trust manager as a process default or reuse it after enrolment.
         tls.init(null,new TrustManager[]{new X509TrustManager(){
             public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
@@ -43,8 +48,8 @@ final class Router {
         factory=tls.getSocketFactory();
     }
 
-    private JSONObject rpc(String method,Object params) throws Exception {
-        if(pin==null && !method.equals("challenge")) throw new SecurityException();
+    private JSONObject post(String method,Object params) throws Exception {
+
         HttpsURLConnection c=(HttpsURLConnection)network.openConnection(endpoint,Proxy.NO_PROXY);
         c.setSSLSocketFactory(factory);
         c.setHostnameVerifier((host,session)->{
@@ -64,44 +69,19 @@ final class Router {
         c.setFixedLengthStreamingMode(request.length);
         try {
             try(OutputStream out=c.getOutputStream()){out.write(request);}
-            if(c.getResponseCode()!=200) throw new Protocol();
+            int code=c.getResponseCode();
+            if(code!=200) throw new HttpStatus(code);
             seen=fingerprint((X509Certificate)c.getServerCertificates()[0]);
             if(pin!=null && !pin.equals(seen)) throw new SSLException("Changed certificate");
             ByteArrayOutputStream body=new ByteArrayOutputStream();
             try(InputStream in=c.getInputStream()){
                 byte[] buf=new byte[4096];
                 for(int count;(count=in.read(buf))!=-1;){
-                    if(body.size()+count>131072) throw new Protocol();
+                    if(body.size()+count>131072) throw new Rpc.Protocol();
                     body.write(buf,0,count);
                 }
             }
-            JSONObject reply=new JSONObject(body.toString("UTF-8"));
-            if(!reply.isNull("error")) {
-                if(method.equals("challenge")) throw new Protocol();
-                throw new Rejected();
-            }
-            return reply.getJSONObject("result");
+            return new JSONObject(body.toString("UTF-8"));
         } finally {c.disconnect();}
-    }
-
-    JSONObject challenge() throws Exception {
-        JSONObject data=rpc("challenge",new JSONObject().put("username","root"));
-        if(data.getString("nonce").isEmpty() || data.getString("salt").isEmpty()
-                || data.getInt("alg")<1) throw new Protocol();
-        return data;
-    }
-
-    String login(String password) throws Exception {
-        if(pin==null) throw new SecurityException();
-        JSONObject data=challenge();
-        String hash=Auth.response(password,data.getInt("alg"),data.getString("salt"),
-                data.getString("nonce"),data.optString("hash-method","md5"));
-        String sid=rpc("login",new JSONObject().put("username","root").put("hash",hash)).getString("sid");
-        if(sid.isEmpty()) throw new Rejected();
-        return sid;
-    }
-
-    void verify(String sid) throws Exception {
-        rpc("call",new JSONArray().put(sid).put("system").put("get_info").put(new JSONObject()));
     }
 }
