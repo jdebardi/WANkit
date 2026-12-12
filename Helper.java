@@ -31,7 +31,7 @@ public final class Helper {
         try{
             for(int hi;(hi=in.read())!=-1;){
                 int lo=in.read();
-                if(hi<65||hi>90||lo<65||lo>90)break;
+                if(hi<65||hi>91||lo<65||lo>90)break;
                 int i=(hi-65)*26+lo-65;
                 if(!Frames.valid(i))break;
                 icon(SIGNAL,Frames.signal[i],Frames.titles[i]);

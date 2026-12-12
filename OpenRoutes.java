@@ -12,6 +12,7 @@ final class OpenRoutes {
     private boolean station;
     private final StringBuilder report=new StringBuilder();
 
+    private final Map<String,Integer> detected=new LinkedHashMap<>();
     private final Map<String,JSONObject> metadata=new HashMap<>();
     Radio interfaceRadio(){
         if(best==null||tied)return null;
@@ -30,7 +31,13 @@ final class OpenRoutes {
     OpenRoutes(JSONArray list){
         for(int i=0;i<list.length();i++){
             JSONObject o=list.optJSONObject(i);
-            if(o==null||!o.optBoolean("up"))continue;
+            if(o==null)continue;
+            String interfaceId=member(o.optString("interface",""));
+            if(!interfaceId.isEmpty()){
+                int live=o.optBoolean("up")?1:0;
+                detected.put(interfaceId,Math.max(live,detected.getOrDefault(interfaceId,0)));
+            }
+            if(!o.optBoolean("up"))continue;
             if(o.optJSONObject("data")!=null)metadata.put(o.optString("interface",""),o.optJSONObject("data"));
             JSONArray routes=o.optJSONArray("route");
             if(routes==null)continue;
@@ -57,6 +64,7 @@ final class OpenRoutes {
         }
     }
     void inventory(Links links,int frame){
+        for(String id:detected.keySet())if(links.rank.containsKey(id))links.add(id,detected.get(id));
         for(String id:policy.keySet())links.add(member(id),1);
         for(String id:defaults.keySet())links.add(member(id),1);
         if(best==null||tied||frame==540)return;

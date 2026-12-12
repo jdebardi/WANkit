@@ -143,6 +143,12 @@ public class RpcChecks {
         Wan wired=new Wan();
         wired.read("kmwan","get_status",new JSONObject("{secondwan:{status_v4:0}}"));
         check(wired.select(null,0).frame==541);
+        Wan hierarchy=new Wan();
+        hierarchy.read("kmwan","get_status",new JSONObject("{wan:{status_v4:1},modem_0001:{status_v4:0},wwan:{status_v4:0}}"));
+        hierarchy.glConfig(new JSONObject("{mode:0,wan:{metric:3},wwan:{metric:1},modem_0001:{metric:2},secondwan:{metric:4}}"));
+        hierarchy.select(null,0);
+        check(hierarchy.links.order().equals(java.util.Arrays.asList("wwan","modem_0001","wan")));
+        check(hierarchy.links.selected.equals("wwan")&&hierarchy.links.state.get("wan")==0);
         Wan custom=new Wan();
         custom.read("kmwan","get_status",new JSONObject("{foo:{status_v4:0},wan:{status_v4:1}}"));
         Wan.View guess=custom.select(null,0);

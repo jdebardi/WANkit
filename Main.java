@@ -150,7 +150,7 @@ public class Main extends Activity {
         scroll.post(()->scroll.scrollTo(0,y));
     }
     void dashboard(){
-        if(!demo&&m.trusted.isEmpty()&&m.wan==null){
+        if(!demo&&!m.enabled()&&m.trusted.isEmpty()&&m.wan==null&&m.watcher.local.isEmpty()){
             LinearLayout box=hero(body);eyebrow(box,"WELCOME");
             box.addView(new Signal(this,0,0),-1,dp(140));
             text(box,"See what’s online",30,INK);space(box,10);
@@ -165,9 +165,10 @@ public class Main extends Activity {
         LinearLayout h=hero(left);
         String id=links.selected;
         int frame=selected==null?6:selected.frame;
-        eyebrow(h,demo?"SIMULATED WAN":id.isEmpty()?"ROUTER STATUS":"PREFERRED WAN");
+        boolean usb=!demo&&m.direct;
+        eyebrow(h,demo?"SIMULATED WAN":usb?"ANDROID DEFAULT":id.isEmpty()?"ROUTER STATUS":"PREFERRED WAN");
         h.addView(new Signal(this,frame,radio==null?6:radio.bars),-1,dp(wide?148:120));
-        String heading=!id.isEmpty()?title(id):selected==null?"Router connection":selected.label.split(" • ")[0];
+        String heading=usb?"USB modem":!id.isEmpty()?title(id):selected==null?"Router connection":selected.label.split(" • ")[0];
         text(h,heading,30,INK);space(h,8);
         String detail=selected==null?m.status:selected.label;
         if(frame>=9&&frame<534&&radio==null)detail="Cellular route • Signal and network type unavailable";
@@ -178,18 +179,91 @@ public class Main extends Activity {
         if(frame>=534&&frame<=538&&detail.startsWith("Wi-Fi repeater "))detail=detail.substring(15);
         text(h,detail,16,MUTED);space(h,19);
         if(demo)action(h,"Switch simulated WAN   →",true,()->{scenario=(scenario+1)%4;render(false);});
+        else if(!m.enabled()&&m.trusted.isEmpty()&&!m.background){
+            action(h,"Set up a router   →",true,()->go(CONNECT));
+            space(h,8);action(h,"Explore a Spitz AX demo",false,()->{demo=true;scenario=0;go(DASH);});
+        }
         else if(!m.candidate.isEmpty())action(h,"Review router",true,()->go(CONNECT));
         else action(h,m.background?"Stop background checks":"Start background checks",!m.background,this::toggle);
         space(left,14);
-        row(left,demo?"Spitz AX  ·  Demo":m.ip.isEmpty()?"Waiting for network":m.ip,
+        if(usb)row(left,"Quectel   ·   "+m.watcher.primary,"Root serial",m.background?"Background active":"Foreground only",MINT,()->go(SETTINGS));
+        else row(left,demo?"Spitz AX  ·  Demo":m.ip.isEmpty()?"Waiting for network":m.ip,
             demo?"Sample readings":m.api.label()+"   ·   "+m.transport,demo?"Demo":m.background?"Background active":"Foreground only",MINT,()->go(demo?MAP:CONNECT));
         space(grid,18);LinearLayout right=card(grid);if(wide)flex(right);
-        eyebrow(right,"CONNECTIONS   /   "+links.mode.toUpperCase(java.util.Locale.ROOT));
-        space(right,8);inventory(right,false);space(right,16);
+        eyebrow(right,demo?"EXAMPLE NETWORK":"NETWORK TREE");
+        space(right,14);tree(right);space(right,12);
+        if(usb){action(right,"USB settings",false,()->go(SETTINGS));return;}
+        if(links.state.isEmpty()){action(right,"Set up router",false,()->go(CONNECT));return;}
         boolean review=false;
         for(String key:links.order())if(kind(key).equals("Other")&&setting(key,"type","Automatic").equals("Automatic"))review=true;
         if(review){text(right,"Check the type of any unrecognised links.",15,GOLD);space(right,12);}
         action(right,review?"Review interfaces":"Edit interfaces",review,()->go(MAP));
+    }
+    static class Branch extends View{
+        final boolean last,highlight;
+        Branch(android.content.Context c,boolean end,boolean hot){super(c);last=end;highlight=hot;}
+        protected void onDraw(Canvas c){
+            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(highlight?MINT:0xff456074);p.setStrokeWidth(getWidth()*.065f);
+            float x=getWidth()*.3f,y=getHeight()/2f;
+            c.drawLine(x,0,x,last?y:getHeight(),p);c.drawLine(x,y,getWidth()*.77f,y,p);
+            c.drawCircle(x,y,getWidth()*.105f,p);
+        }
+    }
+    void node(LinearLayout parent,String title,String note,String badge,boolean last,boolean active,Runnable click){
+        LinearLayout line=panel(parent,true);
+        line.addView(new Branch(this,last,active),new LinearLayout.LayoutParams(dp(26),-1));
+        LinearLayout col=panel(line,false);flex(col);col.setPadding(0,dp(10),0,dp(10));col.setMinimumHeight(dp(54));
+        text(col,title,17,active?MINT:INK);
+        if(!note.isEmpty()){space(col,3);text(col,note,13,MUTED);}
+        if(!badge.isEmpty()){space(line,6);text(line,badge,13,active?MINT:MUTED);}
+        if(click!=null)tap(line,click);
+    }
+    void tree(LinearLayout box){
+        text(box,"This device",19,INK);
+        java.util.List<String> ports=new java.util.ArrayList<>(m.watcher.local.keySet());
+        String primary=m.watcher.primary;
+        if(demo){ports.clear();ports.add("eth0");ports.add("eth1");primary="eth0";}
+        if(ports.remove(primary))ports.add(0,primary);
+        if(ports.isEmpty()){space(box,10);text(box,"No local interfaces detected.",15,MUTED);return;}
+        for(int i=0;i<ports.size();i++){
+            String port=ports.get(i);
+            boolean active=port.equals(primary);
+            boolean modem=demo?port.equals("eth1"):Direct.modem(m.hardware,port);
+            boolean router=demo?active:port.equals(m.watcher.chosen)&&m.wan!=null;
+            String type=demo?"Ethernet":m.watcher.local.get(port);
+            String label=modem?"Quectel USB modem":router?(demo?"Spitz AX":"Router"):type;
+            String note=port+"  ·  "+(router?links.mode:modem?"USB Ethernet":type.equals("Wi-Fi")?"Wireless":"Wired");
+            node(box,label,note,active?"Default":"Unranked",i==ports.size()-1,active,null);
+            if(modem&&active&&!demo&&m.direct){
+                LinearLayout child=panel(box,false);child.setPadding(dp(26),0,0,0);
+                node(child,"M   USB cellular",m.usbReading,"",true,true,null);
+            }
+            if(!router)continue;
+            LinearLayout subtree=panel(box,true);
+            if(i<ports.size()-1){
+                View stem=new View(this){
+                    protected void onDraw(Canvas c){
+                        Paint p=new Paint();p.setColor(0xff456074);p.setStrokeWidth(dp(2));
+                        c.drawLine(dp(8),0,dp(8),getHeight(),p);
+                    }
+                };
+                subtree.addView(stem,new LinearLayout.LayoutParams(dp(26),-1));
+            }else subtree.setPadding(dp(26),0,0,0);
+            LinearLayout children=panel(subtree,false);flex(children);
+            java.util.List<String> keys=links.order();
+            keys.removeIf(k->kind(k).equals("Ignore"));
+            for(int j=0;j<keys.size();j++){
+                String id=keys.get(j);
+                boolean preferred=id.equals(links.selected);
+                int state=links.state.get(id);
+                String badge=preferred?"Preferred":state==1?"Up":state==0?"Down":"Unknown";
+                String rank=links.rank.containsKey(id)?"Priority "+links.rank.get(id):"Unranked";
+                node(children,title(id),rank+"  ·  "+id,badge,j==keys.size()-1,preferred&&active,()->edit(id));
+            }
+        }
+        if(!demo&&m.enabled()&&m.hardware.startsWith("Root ")){space(box,8);text(box,m.hardware,14,GOLD);}
+        if(!demo&&primary.isEmpty()){space(box,8);text(box,"Android default is outside these links or unavailable.",14,GOLD);}
     }
     LinearLayout hero(LinearLayout p){
         LinearLayout box=card(p);
@@ -217,12 +291,18 @@ public class Main extends Activity {
         LinearLayout net=card(body);
         row(net,"Router setup",demo?"Simulated data":m.ip.isEmpty()?"Find and pair a router":m.ip,"",MINT,()->go(demo?MAP:CONNECT));
         row(net,"Interface mapping","Names, types and hidden links","",MINT,()->go(MAP));
+        if(!demo)row(net,"USB modem","Native root • M when default",m.enabled()?"On":"Off",MINT,()->{
+            if(m.enabled()){m.enableUsb(false);return;}
+            new AlertDialog.Builder(this).setTitle("Monitor the USB modem?")
+                .setMessage("Use native root to identify local adapters and query Quectel interface 2 when it is Android’s default. Serial access can briefly affect other readers. Checks repeat while monitoring. Use only on a trusted device.")
+                .setPositiveButton("Enable",(d,i)->m.enableUsb(true)).setNegativeButton("Cancel",null).show();
+        });
         row(net,"Status bar","Placement, operator, SIM and Wi-Fi letter","",MINT,()->{previous=SETTINGS;go(DISPLAY);});
         space(body,22);eyebrow(body,"TOOLS");space(body,10);
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.19",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.20",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -276,13 +356,14 @@ public class Main extends Activity {
         Radio r=new Radio();r.tech=4;r.sim=1;r.bars=4;r.provider=2;
         int cell=Frames.style(r.frame(),spn,sim,marker);
         if(spn)icon(strip,Frames.spn[cell]);
-        icon(strip,Frames.signal[cell]);space(strip,24);icon(strip,Frames.signal[Frames.style(537,true,true,marker)]);
-        space(strip,24);icon(strip,R.drawable.eth);
+        icon(strip,Frames.signal[cell]);space(strip,10);icon(strip,Frames.signal[Frames.style(537,true,true,marker)]);
+        space(strip,16);icon(strip,R.drawable.eth);
+        space(strip,12);icon(strip,Frames.signal[Direct.BASE+24]);
         space(body,14);LinearLayout box=card(body);
         row(box,"Icon placement",Placement.choices[placement.mode],"",MINT,()->new AlertDialog.Builder(this).setTitle("Icon placement")
             .setSingleChoiceItems(Placement.choices,placement.mode,(d,i)->{d.dismiss();placement.select(i);render(false);}).show());
         option(box,"Show operator (SPN)","Separate icon for supported networks","spn");
-        option(box,"Show SIM number","Inside the cellular signal icon","sim");
+        option(box,"Show SIM number","Router SIM only • M identifies USB","sim");
         row(box,"Wi-Fi WAN letter","Distinguish the router from local Wi-Fi",marker,MINT,()->{
             String[] letters=new String[26];for(int j=0;j<26;j++)letters[j]=String.valueOf((char)(65+j));
             new AlertDialog.Builder(this).setTitle("Wi-Fi WAN letter").setSingleChoiceItems(letters,Arrays.asList(letters).indexOf(marker),
@@ -296,7 +377,7 @@ public class Main extends Activity {
         space(body,12);text(body,"These display settings apply to all routers. Automatic placement tries root first. Grant root only on a trusted device.",14,MUTED);
     }
     void icon(LinearLayout p,int id){
-        ImageView v=new ImageView(this);v.setImageResource(id);p.addView(v,dp(42),dp(42));space(p,6);
+        ImageView v=new ImageView(this);v.setImageResource(id);p.addView(v,dp(wide?42:30),dp(wide?42:30));space(p,6);
     }
     void option(LinearLayout p,String title,String note,String key){
         LinearLayout row=panel(p,true);row.setMinimumHeight(dp(76));
@@ -340,7 +421,7 @@ public class Main extends Activity {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);return;
         }
-        if(!m.trusted.isEmpty())startForegroundService(i);
+        if(m.enabled()||!m.trusted.isEmpty())startForegroundService(i);
     }
     public void onRequestPermissionsResult(int n,String[] p,int[] results){
         super.onRequestPermissionsResult(n,p,results);
@@ -361,7 +442,10 @@ public class Main extends Activity {
             paint.setStrokeWidth(3);paint.setColor(0x665df0ce);
             for(int i=-12;i<=12;i++)if(Math.abs(i)>6)c.drawLine(i*10,-2,i*10,2,paint);
             paint.setColor(MINT);paint.setStrokeWidth(7);
-            if(frame>=9&&frame<534&&bars==6){
+            if(frame>=Direct.BASE){
+                int level=(frame-Direct.BASE)%7;
+                for(int i=0;i<5;i++){paint.setColor(i<level&&level<6?MINT:0xff39545c);c.drawLine(i*15-30,26,i*15-30,12-i*11,paint);}
+            }else if(frame>=9&&frame<534&&bars==6){
                 c.drawPoint(0,-9,paint);
                 for(int side:new int[]{-1,1}){
                     c.drawLine(0,-4,side*12,31,paint);

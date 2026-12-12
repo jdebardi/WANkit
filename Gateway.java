@@ -10,6 +10,15 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     private final Listener listener;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean started;
+    final java.util.Map<String,String> local=new java.util.LinkedHashMap<>();
+    String primary="",chosen="";
+    private String topology="";
+    int revision;
+    boolean stillDefault(String id){
+        Network n=manager.getActiveNetwork();
+        LinkProperties p=n==null?null:manager.getLinkProperties(n);
+        return p!=null&&id.equals(p.getInterfaceName());
+    }
 
     Gateway(Context context,Listener listener) {
         this.listener=listener;
@@ -19,6 +28,7 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     void start() {
         manager.registerNetworkCallback(new NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .addTransportType(NetworkCapabilities.TRANSPORT_USB)
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), this);
         manager.registerDefaultNetworkCallback(defaultChanges);
@@ -48,6 +58,8 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     private void refresh() {
         if (!started) return;
         Network active = manager.getActiveNetwork();
+        local.clear();primary=chosen="";
+        StringBuilder identity=new StringBuilder();
         int best = -1;
         String result = "", transport="";
         Network selected=null;
@@ -55,8 +67,13 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
             NetworkCapabilities c = manager.getNetworkCapabilities(n);
             LinkProperties p = manager.getLinkProperties(n);
             if (c == null || p == null || !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) continue;
-            boolean wired = c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+            boolean wired = c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)||c.hasTransport(NetworkCapabilities.TRANSPORT_USB);
             if (!wired && !c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+            String id=p.getInterfaceName();
+            if(id==null||id.isEmpty())continue;
+            if(n.equals(active))primary=id;
+            local.put(id,wired?"Ethernet":"Wi-Fi");
+            identity.append(id).append("/").append(n).append(";");
             int rank = n.equals(active) ? 2 : wired ? 1 : 0;
             if(rank<=best) continue;
             String next="";
@@ -66,13 +83,16 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
                     break;
                 }
             }
-            if(!next.isEmpty() || selected==null) {
+            if(n.equals(active)||!next.isEmpty() || selected==null) {
+                chosen=id;
                 selected=n;
-                best=next.isEmpty()?-1:rank;
+                best=n.equals(active)?2:next.isEmpty()?-1:rank;
                 result=next;
                 transport=wired?"Ethernet":"Wi-Fi";
             }
         }
+        String signature=identity.toString()+"|"+primary+"|"+chosen;
+        if(!signature.equals(topology)){revision++;topology=signature;}
         listener.route(selected,result,transport);
     }
 }

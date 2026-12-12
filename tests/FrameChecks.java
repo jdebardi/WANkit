@@ -1,9 +1,12 @@
 package com.jdebardi.wankit;
 public class FrameChecks {
     public static void main(String[] args){
-        for(int i=-1;i<=675;i++){
-            if(Frames.valid(i)!=(i>=0&&i<=671))throw new AssertionError(i);
+        for(int i=-1;i<=701;i++){
+            if(Frames.valid(i)!=(i>=0&&i<Direct.END))throw new AssertionError(i);
             if(!Frames.valid(i))continue;
+            int high=65+i/26,low=65+i%26;
+            if(high>91||low>90||(high-65)*26+low-65!=i)throw new AssertionError(i);
+            if(i>=Direct.BASE&&Frames.style(i,false,false,"R")!=i)throw new AssertionError(i);
             if((Frames.spn[i]!=0)!=((i>=1&&i<=3)||(i>=9&&i<534&&(i-9)%5!=0)))throw new AssertionError(i);
             if((Frames.signal[i]!=0)!=(i>=2))throw new AssertionError(i);
         }

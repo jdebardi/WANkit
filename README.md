@@ -6,7 +6,7 @@ WANkit is a lightweight WAN monitor for Android head units. It’s designed to s
 
 ## Dashboard and setup
 
-Install v0.19 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
+Install v0.20 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
 
 1. Choose the default gateway or save a fixed IP. Check the API, confirm the router fingerprint and sign in.
 2. Review detected interfaces. Tap a row to name it, override the type, hide it or reset the mapping. Mappings are local to the trusted certificate. Priorities remain router-controlled. A hidden preferred link keeps a generic indicator rather than promoting a backup.
@@ -15,11 +15,21 @@ Install v0.19 over the existing signed WANkit app. Paired routers reconnect auto
 
 Wi-Fi, cellular and Ethernet 1/2 have dedicated symbols. USB tethering, satellite, VPN and other types use a generic symbol. A type override cannot supply missing signal data. Generic OpenWrt discovery uses available default routes and recognised failover members. Interfaces absent from both sources may be missing from the inventory.
 
-**Version 0.19** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
+**Version 0.20** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
 
 ### Live modem indicator
 
 Select GL.iNet 443 /rpc, sign in and start background checks. Use Automatic placement for native su. The app refreshes the authenticated modem reading every 10 seconds during background checks. SIM number and technology require recognisable fields. The five-bar estimate uses RSRP thresholds of −85, −95, −105 and −115 dBm. A tower means both signal and technology are unavailable. A question mark below a known technology means no recognised signal reading. C means unknown cellular technology. Known EE, Vodafone, Three and O2 names can use separate operator icons. Unrecognised operators have no second icon. Missing or multiple modem entries fall back to API status. The 20-second test overrides the live indicator temporarily.
+
+## Network tree and direct modem
+
+The dashboard uses Android's local network list and highlights the default for WANkit. Remaining connections are unranked. A connected router's reported interfaces appear below it in ascending priority order. Equal or missing priorities do not establish an order. Only demo mode supplies sample links. Router children are cleared when no current router inventory is available.
+
+Enable **Settings → USB modem** on a trusted rooted device to inspect Ethernet adapters and monitor a direct Quectel 2c7c:0125 modem. When Android's default interface maps to that USB device, the indicator uses M in place of the router SIM number. The reading comes from the serial query and is separate from the router. Bars are an estimate from CSQ in five bands. A dash indicates unavailable signal. USB operator identification is not included. A VPN may hide the default. WANkit does not set local priorities.
+
+## Local Ethernet
+
+Under Settings → Diagnostics, tap **Inspect local Ethernet**. Android reports the current default network for WANkit. Optional native root inspection matches the network device to its USB ancestor and lists default route metrics per table and IP family. A Quectel match identifies the USB modem family. An onboard adapter can only be inferred, and a physical RJ45 socket can itself use a USB controller. An implicit metric means the route output omitted it. A VPN or app-specific policy can change which network carries traffic. This snapshot does not alter routing or bind WANkit to an adapter.
 
 ## USB modem diagnostics
 
@@ -27,7 +37,7 @@ While parked, tap **Scan USB modem** with the enclosure connected. The inventory
 
 The Ethernet arrows describe the local link. They do not identify the upstream technology. Quectel 2c7c:0125 is shared across models. Interface 2 with a vendor-specific class and both bulk directions is a candidate only. The scan never opens a device, claims an interface, detaches a driver or sends AT commands. It does not read live signal strength or alter Android's Ethernet icon.
 
-For a separate one-time check, tap **Test Quectel signal once** and grant USB access when prompted. WANkit tries only interface 2 (ff/00/00) on 2c7c:0125 without forcing driver detachment. It sends AT, AT+CSQ and AT+QNWINFO, displays network technology and raw CSQ if available and releases the port. No USB data is used for background icons yet.
+For a separate one-time check, tap **Test Quectel signal once** and grant USB access when prompted. WANkit tries only interface 2 (ff/00/00) on 2c7c:0125 without forcing driver detachment. It sends AT, AT+CSQ and AT+QNWINFO, displays network technology and raw CSQ if available and releases the port. Live USB monitoring is separately enabled in Settings.
 
 If interface 2 cannot be claimed, the optional **Test Quectel serial port via root** checks for a kernel serial device mapped to that interface. It uses native su, checks visible port users and skips the query if a user is detected. The check cannot exclude races or processes hidden by Android. Only run it while parked. It temporarily sets raw serial mode and attempts to restore the original settings on exit. It never forcibly detaches a driver. This one-time test is separate from the router and does not feed the status bar.
 
@@ -73,7 +83,7 @@ Park before testing. No router login is required. Select **Placement → Automat
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.19.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.20.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 

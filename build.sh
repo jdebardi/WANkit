@@ -6,7 +6,7 @@ jar="$sdk/platforms/android-36/android.jar"
 version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"])')
 [[ "$version" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]] || exit 1
 mkdir -p res/drawable out/classes out/check ../outputs
-javac --release 8 -d out/check UsbProfile.java Port.java Api.java Address.java Auth.java tests/Checks.java
+javac --release 8 -d out/check UsbProfile.java Direct.java Ethernet.java Port.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.jdebardi.wankit.Checks
 if [ -n "${JSON_JAR:-}" ]; then
   javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Radio.java Links.java Wan.java OpenRoutes.java LinkReport.java Rpc.java tests/RpcChecks.java
@@ -15,7 +15,7 @@ fi
 python3 icons.py
 aapt2 compile --dir res -o out/r.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml --java out -o out/base.apk out/r.zip
-javac --release 8 -d out/check Frames.java tests/FrameChecks.java out/generated/RadioIds.java out/com/jdebardi/wankit/R.java
+javac --release 8 -d out/check Direct.java Frames.java tests/FrameChecks.java out/generated/RadioIds.java out/com/jdebardi/wankit/R.java
 java -cp out/check com.jdebardi.wankit.FrameChecks
 javac --release 8 -cp "$jar" -d out/classes *.java out/generated/RadioIds.java out/com/jdebardi/wankit/R.java
 d8 --min-api 31 --lib "$jar" --output out out/classes/com/jdebardi/wankit/*.class

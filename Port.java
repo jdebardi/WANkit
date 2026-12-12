@@ -66,7 +66,7 @@ final class Port {
             "echo WK:ok\n"+
             "query AT+CSQ\n"+
             "query AT+QNWINFO\n";
-    static String run(int method){
+    static synchronized String run(int method){
         Process process=null;
         try{
             process=(method==0?new ProcessBuilder("su","-c",SCRIPT):

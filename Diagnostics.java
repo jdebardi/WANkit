@@ -77,6 +77,7 @@ public class Diagnostics extends Activity {
         TextView note=new TextView(this);
         note.setText("Samples change every 4 seconds. Confirm visibility yourself. Background checks track IPv4 WANs. Use the fallback only to match router failover priority. If an icon sticks, reboot the device.");
         box.addView(note);
+        LocalCheck.add(this,box);
         settings=new Settings(this,box);
     }
 }

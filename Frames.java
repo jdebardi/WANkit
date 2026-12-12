@@ -1,16 +1,16 @@
 package com.jdebardi.wankit;
 
 final class Frames {
-    static final String SOCKET="com.jdebardi.wankit.icons.v8";
+    static final String SOCKET="com.jdebardi.wankit.icons.v9";
     static final String[] baseTitles={"Clear","Test • EE only","Test • EE + SIM 1 / 5G",
         "Test • VF + SIM 2 / 4G","Test • Ethernet 2","Test • Wi-Fi R",
         "Router API verified","Router check unsuccessful","Router check pending"};
     static final int[] baseSignal={0,0,R.drawable.sample1,R.drawable.sample2,R.drawable.eth,
         R.drawable.wifi,R.drawable.connected,R.drawable.unavailable,R.drawable.pending};
     static final int[] baseSpn={0,R.drawable.operator1,R.drawable.operator1,R.drawable.operator2,0,0,0,0,0};
-    static final String[] titles=java.util.Arrays.copyOf(baseTitles,672);
-    static final int[] signal=java.util.Arrays.copyOf(baseSignal,672);
-    static final int[] spn=java.util.Arrays.copyOf(baseSpn,672);
+    static final String[] titles=java.util.Arrays.copyOf(baseTitles,Direct.END);
+    static final int[] signal=java.util.Arrays.copyOf(baseSignal,Direct.END);
+    static final int[] spn=java.util.Arrays.copyOf(baseSpn,Direct.END);
     static {
         for(int i=534;i<=538;i++){
             titles[i]="Wi-Fi repeater";
@@ -22,6 +22,10 @@ final class Frames {
         for(int i=542;i<672;i++){
             titles[i]="Wi-Fi "+(char)('A'+(i-542)/5);
             signal[i]=Markers.ids[i-542];
+        }
+        for(int i=Direct.BASE;i<Direct.END;i++){
+            titles[i]="USB modem • M";
+            signal[i]=UsbIcons.ids[i-Direct.BASE];
         }
         int[] operators={0,R.drawable.operator1,R.drawable.operator2,R.drawable.op_o2,R.drawable.op_three};
         for(int i=9;i<534;i++){

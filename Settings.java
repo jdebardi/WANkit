@@ -212,11 +212,11 @@ final class Settings {
         report.setVisibility(report.length()==0?View.GONE:View.VISIBLE);
         identity.setText(monitor.api.label()+"   •   ");
         identity.append(monitor.trusted.isEmpty()?"No saved router":"Saved SHA-256   "+monitor.trusted.substring(0,16)+"…");
-        test.setEnabled(!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
+        test.setEnabled(!monitor.direct&&!monitor.identifying&&!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
         review.setVisibility(monitor.candidate.isEmpty()?View.GONE:View.VISIBLE);
         forget.setEnabled(!monitor.busy);
         forget.setVisibility(monitor.trusted.isEmpty()?View.GONE:View.VISIBLE);
-        background.setEnabled(monitor.background || !monitor.trusted.isEmpty());
+        background.setEnabled(monitor.enabled() || monitor.background || !monitor.trusted.isEmpty());
         background.setText(monitor.background?"Stop background checks":"Start background checks");
     }
     void pair(){

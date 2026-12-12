@@ -53,7 +53,7 @@ public class Watch extends Service {
         boolean right=placement.right;
         startForeground(right?13:11,new Notification.Builder(this,right?BACKGROUND:"watch")
             .setSmallIcon(right?R.drawable.monitor_dot:Frames.signal[frame])
-            .setContentTitle(selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(radio!=null&&raw==radio.frame()?radio.label():monitor.status)
+            .setContentTitle(monitor.direct?"USB modem • Android default":selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(monitor.direct?monitor.usbReading:radio!=null&&raw==radio.frame()?radio.label():monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
         review(this,monitor);

@@ -83,7 +83,6 @@ final class Wan {
         links.selected="";
         links.mode=disabled?"Disabled":balanced?"Load balance":failover?"Failover":"IPv4";
         links.rank.putAll(metrics);
-        for(String key:metrics.keySet())if(!links.state.containsKey(key)&&key.matches("wan|wwan|tethering|secondwan|modem_[0-9]+"))links.add(key,-1);
         View result=resolve(radio,choice);
         if(!seen&&routes!=null)routes.inventory(links,result.frame);
         return result;

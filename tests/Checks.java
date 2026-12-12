@@ -14,6 +14,15 @@ public class Checks {
         check(!Port.parse("private\nWK:driver=option\nWK:node").contains("private"));
         for(String rat:new String[]{"GSM","EDGE","GPRS"})
             check(Port.parse("WK:driver=option\nWK:port=ttyUSB2\nWK:ok\n+CSQ: 12,99\n+QNWINFO: \""+rat+"\"").equals("driver=option • port=ttyUSB2 • AT OK • 2G • CSQ 12/31"));
+        String wired=Ethernet.parse("ROOT\nNET eth0 platform:stmmac - 1\nNET eth1 usb:cdc_ether 2c7c:0125 1\nFAMILY 4\ndefault via 10.0.0.1 dev eth0 table eth0 metric 10\ndefault dev eth1 table 101\nFAMILY 6\ndefault dev eth1 metric 50\n");
+        check(wired.contains("eth0   Possible onboard Ethernet")&&wired.contains("eth1   Quectel USB modem"));
+        check(wired.contains("table eth0 • metric 10")&&wired.contains("table 101 • metric implicit"));
+        check(wired.contains("IPv6 • table main • metric 50")&&!wired.contains("10.0.0.1"));
+        check(!Ethernet.parse("ROOT\nNET eth0 usb:r8152 0bda:8153 1\n").contains("Quectel"));
+        check(Direct.modem(wired,"eth1")&&!Direct.modem(wired,"eth0")&&!Direct.modem(wired,"eth"));
+        check(Direct.frame("AT OK • 2G • CSQ 12/31")==Direct.BASE+9);
+        check(Direct.frame("AT OK • 4G • CSQ 31/31")==Direct.END-2);
+        check(Direct.frame("Port busy")==Direct.BASE+6);
         String fixed="192.168.8.1", gw="10.0.1.1";
         check(Address.target(true,fixed,gw).equals(gw));
         check(Address.target(false,fixed,gw).equals(fixed));

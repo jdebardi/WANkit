@@ -75,3 +75,15 @@ for i,columns in enumerate(alphabet):
         vector(name,[(glyph,1)]+[(p,1 if j<level else .28) for j,p in enumerate(paths)])
 with open('out/generated/RadioIds.java','a') as f:
     f.write(' final class Markers {static final int[] ids={'+','.join(markers)+'};}')
+usb=[]
+m_shape='M0 23V13H2L3.5 17L5 13H7V23H5V18L3.5 21L2 18V23Z'
+two='M1 1H8V7H3V9H8V11H1V5H6V3H1Z'
+for top in ['',two+g,three+g,four+g]:
+    for n in range(7):
+        name='usb_signal_'+str(len(usb))
+        usb.append('R.drawable.'+name)
+        bars=[(f'M{8+i*3.25} 23v-{3+i*2}h2.5v{3+i*2}Z',1 if i<n else .22) for i in range(5)]
+        if n==6:bars=[('M11 17H21V19H11Z',1)]
+        vector(name,[(m_shape,1)]+([(top,1)] if top else [])+bars)
+with open('out/generated/RadioIds.java','a') as f:
+    f.write(' final class UsbIcons {static final int[] ids={'+','.join(usb)+'};}')
