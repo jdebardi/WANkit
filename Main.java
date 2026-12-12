@@ -91,6 +91,14 @@ public class Main extends Activity {
         body=panel(null,false);scroll.addView(body);
         int side=dp(Math.max(wide?30:18,(getResources().getConfiguration().screenWidthDp-1080)/2));
         root.setPadding(side,0,side,0);body.setPadding(0,dp(10),0,dp(36));
+        if(!demo&&!m.prefs.contains("usbLive")&&!m.prefs.getBoolean("usbOffered",false)&&UsbScan.detected(this))
+            promptUsb();
+    }
+    private void promptUsb(){
+            new AlertDialog.Builder(this).setTitle("Enable USB modem monitoring with root?")
+                .setMessage("Use native root to identify local adapters and query Quectel interface 2 when it is Android’s default. Serial access can briefly affect other readers. Checks repeat while monitoring. Use only on a trusted device.")
+                .setPositiveButton("Enable with root",(d,i)->m.enableUsb(true)).setNegativeButton("Not now",null)
+                .setOnDismissListener(d->m.prefs.edit().putBoolean("usbOffered",true).apply()).show();
     }
     protected void onSaveInstanceState(Bundle b){
         b.putInt("previous",previous);b.putInt("page",page);b.putBoolean("demo",demo);b.putInt("scenario",scenario);super.onSaveInstanceState(b);
@@ -298,9 +306,7 @@ public class Main extends Activity {
         row(net,"Interface mapping","Names, types and hidden links","",MINT,()->go(MAP));
         if(!demo)row(net,"USB modem","Native root • M when default",m.enabled()?"On":"Off",MINT,()->{
             if(m.enabled()){m.enableUsb(false);return;}
-            new AlertDialog.Builder(this).setTitle("Monitor the USB modem?")
-                .setMessage("Use native root to identify local adapters and query Quectel interface 2 when it is Android’s default. Serial access can briefly affect other readers. Checks repeat while monitoring. Use only on a trusted device.")
-                .setPositiveButton("Enable",(d,i)->m.enableUsb(true)).setNegativeButton("Cancel",null).show();
+            promptUsb();
         });
         row(net,"Status bar","Placement, operator, SIM and Wi-Fi letter","",MINT,()->{previous=SETTINGS;go(DISPLAY);});
         if(!demo){
@@ -325,7 +331,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.22",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.23",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -398,7 +404,7 @@ public class Main extends Activity {
         row(box,"Icon placement",Placement.choices[placement.mode],"",MINT,()->new AlertDialog.Builder(this).setTitle("Icon placement")
             .setSingleChoiceItems(Placement.choices,placement.mode,(d,i)->{d.dismiss();placement.select(i);render(false);}).show());
         option(box,"Show operator (SPN)","Separate icon for supported networks","spn");
-        option(box,"Show SIM number","Router SIM only • M identifies USB","sim");
+        option(box,"Show SIM number","Router SIM only • M identifies USB Modem","sim");
         row(box,"Wi-Fi WAN letter","Distinguish the router from local Wi-Fi",marker,MINT,()->{
             String[] letters=new String[26];for(int j=0;j<26;j++)letters[j]=String.valueOf((char)(65+j));
             new AlertDialog.Builder(this).setTitle("Wi-Fi WAN letter").setSingleChoiceItems(letters,Arrays.asList(letters).indexOf(marker),

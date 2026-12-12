@@ -138,6 +138,19 @@ final class Rpc {
                     catch(IOException|JSONException e){message+="\niwinfo.info unavailable";}
                 }
             }
+            if(ubus&&(radio==null||radio.bars==6)){
+                message+="\nmodem.signal.get_signals • ";
+                try{
+                    Radio sample=Radio.sample(call(sid,"modem.signal","get_signals",new JSONObject().put("time",1)));
+                    if(sample==null)message+="No unique sample";
+                    else if(sample.bars==6)message+="No recognised strength";
+                    else{
+                        radio=sample;
+                        message+=radio.label();
+                    }
+                }catch(Rejected e){message+=e.getMessage();}
+                catch(IOException|JSONException e){message+="request failed or unexpected response";}
+            }
             message+="\nMulti-WAN • "+wan.config();
         }
         return message;

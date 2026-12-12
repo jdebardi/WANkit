@@ -28,6 +28,16 @@ final class Radio {
         if(m==null)return null;
         return fields(m);
     }
+    static Radio sample(JSONObject data){
+        Object samples=data.opt("signals");
+        if(samples==null)samples=data.opt("signal");
+        if(samples instanceof JSONArray){
+            JSONArray list=(JSONArray)samples;
+            if(list.length()!=1||list.optJSONObject(0)==null)return null;
+            return fields(list.optJSONObject(0));
+        }
+        return fields(data.optJSONObject("signals")==null?data:data.optJSONObject("signals"));
+    }
     static Radio fields(JSONObject m){
         Radio r=new Radio();
         JSONObject s=m.optJSONObject("simcard");

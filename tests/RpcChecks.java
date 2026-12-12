@@ -38,6 +38,7 @@ public class RpcChecks {
             if(key.equals("iwinfo/devices"))return success(new JSONObject().put("devices",new JSONArray().put("wlan0")));
             if(key.equals("kmwan/get_config")||key.equals("kmwan/get_status")||key.equals("repeater/get_status"))return reply(new JSONArray().put(4));
             if(key.equals("modem/get_status"))return reply(new JSONArray().put(6));
+            if(key.equals("modem.signal/get_signals"))return reply(new JSONArray().put(4));
             throw new AssertionError(key);
         };
         Rpc open=new Rpc(true,false,bus);
@@ -48,6 +49,17 @@ public class RpcChecks {
         String report=paired.verify(sid,true);
         check(report.contains("1/2") && report.contains("permission denied") && report.contains("No IPv4 default"));
         try{paired.verify("expired",false);throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        check(report.contains("modem.signal.get_signals • object missing"));
+        Rpc signal=new Rpc(true,true,(m,p)->{
+            JSONArray a=(JSONArray)p;
+            if(!a.getString(1).equals("modem.signal"))return bus.post(m,p);
+            check(sid.equals(a.getString(0))&&a.getString(2).equals("get_signals")&&a.getJSONObject(3).getInt("time")==1);
+            return success(new JSONObject("{slot:1,network_type:LTE,rsrp:-103}"));
+        });
+        check(signal.verify(sid,true).contains("SIM 1 • 4G • -103 dBm RSRP • 3/5"));
+        check(Radio.sample(new JSONObject("{signals:[{rsrp:-93}]}")).bars==4);
+        check(Radio.sample(new JSONObject("{signals:[{},{}]}"))==null);
+        check(Radio.sample(new JSONObject("{rsrp:0}")).bars==6);
         Rpc.Wire gl=(method,params)->{
             check(!params.toString().contains("Hello world!"));
             if(method.equals("challenge"))return reply(new JSONObject().put("alg",1).put("salt","saltstri")

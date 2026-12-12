@@ -5,6 +5,15 @@ import android.hardware.usb.*;
 import java.util.Locale;
 
 final class UsbScan {
+    static boolean detected(Context context){
+        UsbManager manager=context.getSystemService(UsbManager.class);
+        if(manager==null)return false;
+        try{
+            for(UsbDevice device:manager.getDeviceList().values())
+                if(UsbProfile.family(device.getVendorId(),device.getProductId()))return true;
+        }catch(SecurityException denied){return false;}
+        return false;
+    }
     static String read(Context context){
         UsbManager manager=context.getSystemService(UsbManager.class);
         if(manager==null)return "USB host service unavailable.";
