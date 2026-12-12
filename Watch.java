@@ -36,9 +36,10 @@ public class Watch extends Service {
     private void show(){
         int frame=monitor.status.startsWith("Connected")?6:monitor.busy?8:7;
         Radio radio=monitor.radio;
-        if(radio!=null)frame=radio.frame();
+        Wan.View selected=monitor.selection();
+        if(selected!=null)frame=selected.frame;
         startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(Frames.signal[frame])
-            .setContentTitle(radio==null?"WANkit • Router check":"Modem • WAN selection unconfirmed").setContentText(radio==null?monitor.status:radio.label())
+            .setContentTitle(selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(radio!=null&&frame==radio.frame()?radio.label():monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
         review(this,monitor);

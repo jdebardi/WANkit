@@ -21,7 +21,7 @@ final class Settings {
             usb.postDelayed(this,3000);
         }
     };
-    private final Button provider;
+    private final Button provider,order;
     private final TextView gateway, target, status, identity;
     private final Switch dynamic;
     private final EditText fixed;
@@ -84,6 +84,14 @@ final class Settings {
         target=text("",20);
         target.setTextColor(0xff74dfc6);
         provider=button("API provider",v->providers());
+        order=button("Failover fallback",v->{
+            String key="order."+monitor.trusted;
+            new AlertDialog.Builder(activity).setTitle("Wi-Fi + modem only • match router failover")
+                .setSingleChoiceItems(Wan.choices,monitor.preference(),(d,i)->{
+                    monitor.prefs.edit().putInt(key,i).apply();
+                    d.dismiss();monitor.publish();
+                }).setNegativeButton("Cancel",null).show();
+        });
         status=text("",16);
         report=text("",15);
         report.setTextIsSelectable(true);
@@ -159,7 +167,10 @@ final class Settings {
         for(View v:new View[]{fixed,copy,save}) v.setVisibility(monitor.auto?View.GONE:View.VISIBLE);
         copy.setEnabled(!monitor.gateway.isEmpty());
         target.setText("Router   "+(monitor.ip.isEmpty()?"No address":monitor.ip));
-        status.setText(monitor.status+(monitor.radio==null?"":"\nModem • "+monitor.radio.label()+"\nActive WAN unconfirmed"));
+        order.setEnabled(!monitor.trusted.isEmpty());
+        order.setText("Failover fallback • "+Wan.choices[monitor.preference()]);
+        Wan.View selected=monitor.selection();
+        status.setText(monitor.status+(monitor.radio==null?"":"\nModem • "+monitor.radio.label())+(selected==null?"":"\nIPv4 • "+selected.label));
         provider.setText("API provider   •   "+Api.labels()[monitor.mode]);
         test.setText(monitor.mode==0?"Test both APIs":"Test connection");
         report.setText((monitor.results+"\n"+monitor.details).trim());

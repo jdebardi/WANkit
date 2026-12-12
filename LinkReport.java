@@ -48,12 +48,14 @@ final class LinkReport {
             for(int i=0;i<list.length()&&remaining>0;i++)links(list.opt(i),key,depth+1);
         }else if(raw instanceof JSONObject){
             JSONObject o=(JSONObject)raw;
+            fields(o,"mode active_interface active_wan active_v4");
+            if(o.has("metric")||o.has("priority"))fields(o,"interface name ifname metric priority");
             if(o.has("status_v4")||o.has("status_v6")){
                 String id=o.optString("interface",o.optString("ifname",o.optString("name",key)));
                 if(!id.matches("(wan|wwan|modem|eth|tethering|repeater|usb|secondwan)[a-zA-Z0-9_.-]{0,16}"))id="link";
                 text.append("\n").append(id).append(" • IPv4 ").append(state(o,"status_v4"))
                     .append(" / IPv6 ").append(state(o,"status_v6"));
-                fields(o,"metric priority active");
+                fields(o,"active");
                 return;
             }
             Iterator<String> it=o.keys();

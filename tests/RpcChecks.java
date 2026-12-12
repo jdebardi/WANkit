@@ -32,7 +32,7 @@ public class RpcChecks {
                 return success(new JSONObject().put("interface",new JSONArray()
                     .put(new JSONObject().put("up",true)).put(new JSONObject().put("up",false))));
             if(key.equals("iwinfo/devices"))return success(new JSONObject().put("devices",new JSONArray().put("wlan0")));
-            if(key.equals("kmwan/get_status")||key.equals("repeater/get_status"))return reply(new JSONArray().put(4));
+            if(key.equals("kmwan/get_config")||key.equals("kmwan/get_status")||key.equals("repeater/get_status"))return reply(new JSONArray().put(4));
             if(key.equals("modem/get_status"))return reply(new JSONArray().put(6));
             throw new AssertionError(key);
         };
@@ -63,6 +63,19 @@ public class RpcChecks {
         try{broken.probe();throw new AssertionError();}catch(Rpc.Protocol expected){n++;}
         Rpc denied=new Rpc(true,true,(m,p)->reply(new JSONArray().put(6)));
         try{denied.login("reader","test");throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        Wan wan=new Wan();
+        wan.read("repeater","get_status",new JSONObject("{signal:-67}"));
+        wan.read("kmwan","get_status",new JSONObject("{wwan:{status_v4:0},modem_0001:{status_v4:0},wan:{status_v4:1}}"));
+        check(wan.select(null,0).frame==540);
+        check(wan.select(null,1).frame==537);
+        check(wan.select(null,2).label.startsWith("Cellular"));
+        wan.read("kmwan","get_config",new JSONObject("{mode:failover,wwan:{metric:1},modem_0001:{metric:2}}"));
+        check(wan.select(null,0).frame==537);
+        wan.read("kmwan","get_config",new JSONObject("{mode:balance}"));
+        check(wan.select(null,1).frame==540);
+        Wan wired=new Wan();
+        wired.read("kmwan","get_status",new JSONObject("{secondwan:{status_v4:0}}"));
+        check(wired.select(null,0).frame==541);
         String links=LinkReport.read("kmwan",new JSONObject("{'interfaces':[{'interface':'modem_0001','status_v4':0,'status_v6':1},{'interface':'wwan','status_v4':1}]}"));
         check(links.contains("modem_0001 • IPv4 up / IPv6 down")&&links.contains("wwan • IPv4 down / IPv6 ?"));
         String sim=LinkReport.read("modem",new JSONObject("{'modems':[{'current_sim':1,'simcard':{'iccid':'secret','band':'LTE Band 4','signal':{'rsrp':-95}}}]}"));

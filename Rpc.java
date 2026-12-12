@@ -63,8 +63,9 @@ final class Rpc {
         return sid;
     }
     Radio radio;
+    Wan wan;
     String verify(String sid,boolean details) throws Exception {
-        radio=null;
+        radio=null;wan=new Wan();
         String message="Connected";
         if(ubus){
             try {
@@ -85,8 +86,8 @@ final class Rpc {
             message+=" • system info OK";
         }
         if(details){
-            String[][] methods=ubus?new String[][]{{"modem","get_status"},{"iwinfo","devices"},{"repeater","get_status"},{"kmwan","get_status"}}:
-                    new String[][]{{"modem","get_status"},{"repeater","get_status"},{"kmwan","get_status"}};
+            String[][] methods=ubus?new String[][]{{"modem","get_status"},{"iwinfo","devices"},{"repeater","get_status"},{"kmwan","get_status"},{"kmwan","get_config"}}:
+                    new String[][]{{"modem","get_status"},{"repeater","get_status"},{"kmwan","get_status"},{"kmwan","get_config"}};
             for(String[] action:methods){
                 message+="\n"+action[0]+"."+action[1]+" • ";
                 try{
@@ -94,6 +95,7 @@ final class Rpc {
                     JSONArray items=action[0].equals("modem")?data.optJSONArray("modems"):action[0].equals("iwinfo")?data.optJSONArray("devices"):null;
                     message+=items==null?"responded":items.length()+" reported";
                     if(action[0].equals("modem"))radio=Radio.parse(data);
+                    wan.read(action[0],action[1],data);
                     message+=LinkReport.read(action[0],data);
                 } catch(Rejected | JSONException unavailable){message+="unavailable or denied";}
                 catch(IOException unavailable){message+="request failed";}

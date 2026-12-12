@@ -35,3 +35,8 @@ for sim,num in enumerate(['','M0 15L3 13H5V23H2V16H0Z','M0 13H7V19H2V21H7V23H0V1
             if n==6:bars=[('M12 13H20V19H17V20H15V17H18V15H12Z M15 21H17V23H15Z',1)]
             vector(icon,[(top+' '+num,1)]+bars)
 open('out/generated/RadioIds.java','w').write('package com.jdebardi.wankit; final class RadioIds { static final int[] ids={'+','.join(ids)+'}; }')
+vector('eth1',[('M1 15L7 9V13H17V9L23 15L17 21V17H7V21Z M9 3L12 1H14V10H11V5H9Z',1)])
+vector('multi',[('M1 5H15V1L23 7L15 13V9H1Z M23 15H9V11L1 17L9 23V19H23Z',1)])
+for level in range(5):
+    paths=['M8 20Q11 18 14 20L11 24Z','M5 16Q11 12 17 16L15 19Q11 16 7 19Z','M2 12Q8 8 14 10V13Q9 11 4 15Z','M0 8Q6 4 14 5V8Q7 7 2 11Z']
+    vector('wr'+str(level),[('M16 1H23V8H21L24 12H21L18 8V12H16Z M18 3V6H21V3Z',1)]+[(p,1 if i<level else .28) for i,p in enumerate(paths)])

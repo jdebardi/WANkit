@@ -30,6 +30,9 @@ final class Monitor implements Gateway.Listener {
     int mode;
     Api api,custom;
     Radio radio;
+    Wan wan;
+    int preference(){return prefs.getInt("order."+trusted,0);}
+    Wan.View selection(){return wan==null?null:wan.select(radio,preference());}
     String results="",details="";
     private final Runnable retry=()->run(null,null,false);
     String user(){return prefs.getString(api.key()+"user","root");}
@@ -73,7 +76,7 @@ final class Monitor implements Gateway.Listener {
     void publish(){ for(Runnable r:new HashSet<>(listeners)) r.run(); }
     private void reset(){
         generation++;
-        radio=null;results=details="";
+        radio=null;wan=null;results=details="";
         ui.removeCallbacks(retry);
         busy=false;
         candidate="";
@@ -131,7 +134,7 @@ final class Monitor implements Gateway.Listener {
         boolean scan=mode==0 && password==null && (manual || previous==null);
         Network lan=network;
         candidate="";
-        if(manual){radio=null;details="";if(password==null)results="";}
+        if(manual){radio=null;wan=null;details="";if(password==null)results="";}
         status="Checking "+host+"…";
         publish();
         worker.execute(()->{
@@ -142,7 +145,7 @@ final class Monitor implements Gateway.Listener {
                         String summary=rpc.verify(previous,true);
                         ui.post(()->{
                             if(token!=generation)return;
-                            radio=rpc.radio;
+                            radio=rpc.radio;wan=rpc.wan;
                             int i=summary.indexOf('\n');
                             details=i<0?"":summary.substring(i+1);
                             finish(i<0?summary:summary.substring(0,i),30000);
@@ -222,7 +225,7 @@ final class Monitor implements Gateway.Listener {
                             trusted=pin;
                         }catch(Exception e){finish("Could not save sign-in in Android Keystore.",0);return;}
                     }
-                    radio=client.rpc.radio;
+                    radio=client.rpc.radio;wan=client.rpc.wan;
                     session=valid;
                     int split=result.indexOf('\n');
                     details=split<0?"":result.substring(split+1);
@@ -244,7 +247,7 @@ final class Monitor implements Gateway.Listener {
         });
     }
     private void finish(String text,int delay){
-        if(!text.startsWith("Connected"))radio=null;
+        if(!text.startsWith("Connected")){radio=null;wan=null;}
         busy=false;
         status=text;
         publish();
