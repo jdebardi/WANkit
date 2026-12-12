@@ -79,3 +79,18 @@ Released under the [Apache License 2.0](LICENSE).
 For release builds set `WANKIT_KEYSTORE` and `WANKIT_PASSWORD_FILE` to private paths outside the checkout. The signing alias is `wankit`. The debug key cannot update a release installation.
 
 Release certificate SHA-256: `7262b598c7f5b610907bac950fa53fc4f37263fd78efc7b83556e926358af632`.
+
+## Automated builds and releases
+
+[Android workflow](https://github.com/jdebardi/WANkit/actions/workflows/android.yml) · [Releases](https://github.com/jdebardi/WANkit/releases)
+
+Pushes, pull requests and manual runs test the app and build a debug APK. Debug builds use disposable keys. They cannot update the official app. Use an emulator for testing.
+
+Release signing requires the repository administrator to configure a protected release environment with a required reviewer and a tag-only deployment policy. The environment holds ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS. Restrict creation, updates and deletion of v* tags to admins. Never place signing credentials in the repository or in repository-wide secrets.
+
+1. Increment versionCode and versionName in AndroidManifest.xml. Merge into main and check the build results.
+2. Create a protected tag at the current main commit. For example, versionName 1.2.3 needs the tag v1.2.3.
+3. Review the tag, source, workflow and build results before approving the release job in Actions. Reject unexpected requests.
+4. Signing runs separately without a source checkout. A separate publishing job creates the release with the signed APK and SHA256SUMS. Download both and run `shasum -a 256 -c SHA256SUMS` in their directory.
+
+Manual workflow runs never publish a release. Verify the APK signing certificate independently against the SHA-256 fingerprint above.

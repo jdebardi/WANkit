@@ -3,6 +3,8 @@ set -eu
 sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 export PATH="$sdk/build-tools/36.0.0:$PATH"
 jar="$sdk/platforms/android-36/android.jar"
+version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"])')
+[[ "$version" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]] || exit 1
 mkdir -p res/drawable out/classes out/check ../outputs
 javac --release 8 -d out/check UsbProfile.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.jdebardi.wankit.Checks
@@ -22,9 +24,9 @@ mkdir -p out/META-INF; cp LICENSE out/META-INF/LICENSE
 zipalign -f 4 out/base.apk out/aligned.apk
 if [ -n "${WANKIT_KEYSTORE:-}" ]; then
   : "${WANKIT_PASSWORD_FILE:?Set the path to the keystore password file}"
-  apk=../outputs/WANkit-v0.9.apk
+  apk=../outputs/WANkit-v${version}.apk
   apksigner sign --ks "$WANKIT_KEYSTORE" --ks-key-alias wankit --ks-pass "file:$WANKIT_PASSWORD_FILE" --out "$apk" out/aligned.apk
-  helper=../outputs/WANkit-ADB-v0.9.sh
+  helper=../outputs/WANkit-ADB-v${version}.sh
 else
   apk=../outputs/WANkit-debug.apk
   helper=../outputs/WANkit-ADB-debug.sh
