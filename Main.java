@@ -4,6 +4,9 @@ import android.widget.*;
 import java.io.*;
 public class Main extends Activity {
  TextView log;
+ Gateway gateway;
+ protected void onStart(){super.onStart();gateway.start();}
+ protected void onStop(){gateway.stop();super.onStop();}
  void report(String s){runOnUiThread(()->log.append(s+"\n"));}
  public void onCreate(android.os.Bundle state){
   super.onCreate(state);
@@ -11,6 +14,7 @@ public class Main extends Activity {
   LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(48,32,48,32);
   scroll.addView(box);setContentView(scroll);
   TextView title=new TextView(this);title.setTextSize(26);title.setText("Pulse WAN   /   Icon test");box.addView(title);
+  TextView address=new TextView(this);address.setTextSize(20);address.setPadding(0,16,0,16);box.addView(address);gateway=new Gateway(address);
   TextView info=new TextView(this);info.setTextSize(17);info.setText("Park before testing. Watch the status bar for 5G, Ethernet 2 and Wi-Fi R, five seconds each. Simulated data only. Root mode requests su and removes its test slot at the end. If an icon sticks, reboot Pulse.");box.addView(info);
   Button normal=new Button(this),root=new Button(this);
   normal.setText("Test notification");root.setText("Test system icon with su");

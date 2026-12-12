@@ -13,3 +13,9 @@ While parked, test notifications first, granting permission on Android 13+. Then
 ## Licence
 
 Released under the [Apache License 2.0](LICENSE).
+
+## Gateway discovery in v0.2
+
+The test app displays the IPv4 default gateway as the assumed router while open. It follows route changes and prefers Android's active Ethernet or Wi-Fi network. If neither is the default, it checks Ethernet before Wi-Fi. It skips VPN and cellular interfaces. No root or router login is needed.
+
+Test by switching between Ethernet and Wi-Fi, then disconnecting both. The address should update or clear. The local connection type does not identify the router's upstream WAN. Gateway discovery alone does not authenticate a router.
