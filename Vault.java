@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.security.keystore.*;
 import android.util.Base64;
@@ -8,7 +8,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Vault {
-    private static final String NAME="pulse-wan-router";
+    private static final String NAME="wankit-router";
     private static KeyStore store() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);

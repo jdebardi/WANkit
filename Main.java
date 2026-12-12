@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.app.*;
 import android.widget.*;
@@ -35,7 +35,7 @@ public class Main extends Activity {
         ScrollView scroll=new ScrollView(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(44,28,44,44);
         scroll.addView(box);setContentView(scroll);
-        TextView title=new TextView(this);title.setTextSize(25);title.setText("Pulse WAN   /   Root diagnostics");box.addView(title);
+        TextView title=new TextView(this);title.setTextSize(25);title.setText("WANkit   /   Root diagnostics");box.addView(title);
         TextView info=new TextView(this);info.setTextSize(16);
         info.setText("Park before testing. Automatic tries native su, then an already running ADB helper, then notifications. Only grant root on a trusted device. No router login needed for the test.");
         box.addView(info);
@@ -49,7 +49,7 @@ public class Main extends Activity {
         status=new TextView(this);status.setTextSize(19);status.setTextColor(0xff74dfc6);box.addView(status);
         log=new TextView(this);log.setTextIsSelectable(true);log.setTextSize(14);box.addView(log);
         TextView note=new TextView(this);
-        note.setText("Samples change every 4 seconds. Confirm visibility yourself. Background checks show modem readings when available. The active WAN is unconfirmed. If an icon sticks, reboot Pulse.");
+        note.setText("Samples change every 4 seconds. Confirm visibility yourself. Background checks show modem readings when available. The active WAN is unconfirmed. If an icon sticks, reboot the device.");
         box.addView(note);
         settings=new Settings(this,box);
     }

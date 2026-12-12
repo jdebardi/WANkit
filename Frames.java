@@ -1,7 +1,7 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 final class Frames {
-    static final String SOCKET="com.oceanlink.wanprobe.icons.v8";
+    static final String SOCKET="com.jdebardi.wankit.icons.v8";
     static final String[] baseTitles={"Clear","Test • EE only","Test • EE + SIM 1 / 5G",
         "Test • VF + SIM 2 / 4G","Test • Ethernet 2","Test • Wi-Fi R",
         "Router API verified","Router check unsuccessful","Router check pending"};

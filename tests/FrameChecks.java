@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 public class FrameChecks {
     public static void main(String[] args){
         for(int i=-1;i<=675;i++){

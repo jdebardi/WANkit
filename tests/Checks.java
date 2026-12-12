@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 public class Checks {
     static int n;
     static void check(boolean ok) {

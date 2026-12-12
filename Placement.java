@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.app.*;
 import android.content.*;
@@ -30,7 +30,7 @@ final class Placement {
         app=c;prefs=c.getSharedPreferences("placement",0);
         mode=prefs.getInt("mode",3);
         n=c.getSystemService(NotificationManager.class);
-        NotificationChannel ch=new NotificationChannel("placement","Pulse WAN indicators",3);
+        NotificationChannel ch=new NotificationChannel("placement","WANkit indicators",3);
         ch.setSound(null,null);ch.enableVibration(false);n.createNotificationChannel(ch);
     }
     void update(){if(observer!=null)observer.run();}
@@ -68,7 +68,7 @@ final class Placement {
     private void notification(int id,int icon,String title){
         if(icon==0){n.cancel(id);return;}
         n.notify(id,new Notification.Builder(app,"placement").setSmallIcon(icon)
-            .setContentTitle(title).setContentText("Pulse WAN").setOnlyAlertOnce(true)
+            .setContentTitle(title).setContentText("WANkit").setOnlyAlertOnce(true)
             .setOngoing(true).setTimeoutAfter(40000).setContentIntent(Watch.open(app)).build());
     }
     private void disconnect(){

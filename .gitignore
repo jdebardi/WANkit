@@ -1,3 +1,7 @@
 out/
 res/
 *.jks
+
+*.p12
+*.keystore
+password.txt

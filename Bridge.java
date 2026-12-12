@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
@@ -37,7 +37,7 @@ final class Bridge implements Closeable {
             in=socket.getInputStream();out=socket.getOutputStream();
         }else{
             if(!path.matches("/[a-zA-Z0-9_./=+~-]+"))throw new IOException("Invalid APK path");
-            String cmd="CLASSPATH="+path+" /system/bin/app_process /system com.oceanlink.wanprobe.Helper";
+            String cmd="CLASSPATH="+path+" /system/bin/app_process /system com.jdebardi.wankit.Helper";
             process=(method==0?new ProcessBuilder("su","-c",cmd):
                 new ProcessBuilder("su","0","/system/bin/sh","-c",cmd)).start();
             in=process.getInputStream();out=process.getOutputStream();

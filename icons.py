@@ -34,4 +34,4 @@ for sim,num in enumerate(['','M0 15L3 13H5V23H2V16H0Z','M0 13H7V19H2V21H7V23H0V1
             bars=[(f'M{8+i*3.25} 23v-{3+i*2}h2.5v{3+i*2}Z',1 if i<n else .22) for i in range(5)]
             if n==6:bars=[('M12 13H20V19H17V20H15V17H18V15H12Z M15 21H17V23H15Z',1)]
             vector(icon,[(top+' '+num,1)]+bars)
-open('out/generated/RadioIds.java','w').write('package com.oceanlink.wanprobe; final class RadioIds { static final int[] ids={'+','.join(ids)+'}; }')
+open('out/generated/RadioIds.java','w').write('package com.jdebardi.wankit; final class RadioIds { static final int[] ids={'+','.join(ids)+'}; }')

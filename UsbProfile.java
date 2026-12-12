@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 final class UsbProfile {
     static boolean family(int vendor,int product){

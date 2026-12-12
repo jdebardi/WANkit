@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 import java.util.Iterator;
 import org.json.*;
 

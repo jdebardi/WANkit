@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
 public final class Helper {
     private final Object bar;
     private final Method set,remove;
-    private static final String SIGNAL="pulse_wan_probe", SPN="pulse_wan_probe_spn";
+    private static final String SIGNAL="wankit", SPN="wankit_spn";
     private Helper() throws Exception {
         IBinder binder=(IBinder)Class.forName("android.os.ServiceManager")
             .getMethod("getService",String.class).invoke(null,"statusbar");
@@ -22,7 +22,7 @@ public final class Helper {
     }
     private void icon(String slot,int resource,String label)throws Exception{
         if(resource==0)remove.invoke(bar,slot);
-        else set.invoke(bar,slot,"com.oceanlink.wanprobe",resource,0,label);
+        else set.invoke(bar,slot,"com.jdebardi.wankit",resource,0,label);
     }
     private synchronized void clear(){
         for(String slot:new String[]{SPN,SIGNAL})try{remove.invoke(bar,slot);}catch(Exception ignored){}
@@ -48,7 +48,7 @@ public final class Helper {
         int uid=Integer.parseInt(args[0]);
         if(uid<10000)throw new SecurityException("Invalid app UID");
         try(LocalServerSocket server=new LocalServerSocket(Frames.SOCKET)){
-            System.out.println("Ready. Select ADB helper on Pulse. Keep this terminal open.");
+            System.out.println("Ready. Select ADB helper on the head unit. Keep this terminal open.");
             while(true){
                 try(LocalSocket peer=server.accept()){
                     if(peer.getPeerCredentials().getUid()!=uid)continue;

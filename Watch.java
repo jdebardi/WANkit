@@ -1,4 +1,4 @@
-package com.oceanlink.wanprobe;
+package com.jdebardi.wankit;
 
 import android.app.*;
 import android.content.*;
@@ -38,7 +38,7 @@ public class Watch extends Service {
         Radio radio=monitor.radio;
         if(radio!=null)frame=radio.frame();
         startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(Frames.signal[frame])
-            .setContentTitle(radio==null?"Pulse WAN • Router check":"Modem • WAN selection unconfirmed").setContentText(radio==null?monitor.status:radio.label())
+            .setContentTitle(radio==null?"WANkit • Router check":"Modem • WAN selection unconfirmed").setContentText(radio==null?monitor.status:radio.label())
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
         review(this,monitor);

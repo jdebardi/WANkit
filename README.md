@@ -1,8 +1,10 @@
-# Pulse WAN
+# WANkit
 
-Pulse WAN is a lightweight Android app for Oceanlink Pulse. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The planned status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
+WANkit is a lightweight WAN monitor for Android head units. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The planned status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
 
-**Version 0.8** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks now show the single reported router modem. This is a radio reading even when another WAN carries traffic. Automatic active-WAN selection is still in development. The USB scan remains passive.
+**First install** — WANkit uses the Android application ID `com.jdebardi.wankit` and a new signing certificate. Stop background checks in the previous app before installing. Pair the router again in WANkit. The two installations have independent settings.
+
+**Version 0.9** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks now show the single reported router modem. This is a radio reading even when another WAN carries traffic. Automatic active-WAN selection is still in development. The USB scan remains passive.
 
 ### Live modem indicator
 
@@ -20,7 +22,7 @@ Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app ch
 
 ### Set up while parked
 
-1. Connect Pulse directly to the router via Ethernet or Wi-Fi. Check local HTTPS access on port 443 under Security → Admin Access. Force HTTPS is optional. Leave WAN remote access disabled.
+1. Connect the head unit directly to the router via Ethernet or Wi-Fi. Check local HTTPS access on port 443 under Security → Admin Access. Force HTTPS is optional. Leave WAN remote access disabled.
 2. Leave **Use default gateway** enabled for automatic updates. To use a fixed IPv4 address, turn it off. The first switch copies the gateway if available. Edit the address or tap **Use current gateway**, then **Save fixed IP**. Switching back to automatic retains the last saved IP.
 3. With **API provider → Automatic**, tap **Test both APIs**. This probes the three HTTPS endpoints below without passwords or tokens. A responding endpoint is only a candidate. Automatic mode prefers a matching saved certificate, then uses the order below. It signs in to the selected endpoint only.
 4. To compare authenticated access, select each responding provider in turn and tap **Test connection**. The GL.iNet probe requests a root challenge. OpenWrt probes request an anonymous method list or session access check.
@@ -56,13 +58,13 @@ Park before testing. No router login is required. Select **Placement → Automat
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated PulseWAN-ADB-v0.8.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.9.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 
 ### Build and test
 
-Run `bash build.sh` with JDK 22, Python 3, zip, Android SDK platform 36 and Build Tools 36.0.0. Set ANDROID_HOME if needed. The script runs JVM checks for address selection, trust matching and challenge calculations, generates a local test key, and writes a signed APK and source archive to ../outputs. Keep the key private and reuse it for updates.
+Run `bash build.sh` with JDK 22, Python 3, zip, Android SDK platform 36 and Build Tools 36.0.0. Set ANDROID_HOME if needed. The script runs JVM checks for address selection, trust matching and challenge calculations, generates a local debug key by default, and writes a signed APK and source archive to ../outputs. Keep the key private and reuse it for updates.
 
 Set JSON_JAR to an org.json JAR (tested with 20231013) to include the simulated RPC tests. This dependency is for desktop tests only.
 
@@ -71,3 +73,9 @@ On hardware, verify network handover, fixed IP retention after relaunch, recover
 ## Licence
 
 Released under the [Apache License 2.0](LICENSE).
+
+## Signing
+
+For release builds set `WANKIT_KEYSTORE` and `WANKIT_PASSWORD_FILE` to private paths outside the checkout. The signing alias is `wankit`. The debug key cannot update a release installation.
+
+Release certificate SHA-256: `7262b598c7f5b610907bac950fa53fc4f37263fd78efc7b83556e926358af632`.
