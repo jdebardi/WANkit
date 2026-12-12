@@ -1,6 +1,8 @@
 # Pulse WAN
 
-A lightweight Android app for Oceanlink Pulse. The goal is to show the active WAN, cellular signal and network technology, Ethernet port or Wi-Fi strength from a GL.iNet router in the Android status bar.
+Pulse WAN is a lightweight Android app for Oceanlink Pulse. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The planned status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
+
+**Version 0.5** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Live WAN switching and signal readings are still in development.
 
 ## v0.5 • USB modem diagnostics
 
