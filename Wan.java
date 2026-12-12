@@ -13,6 +13,13 @@ final class Wan {
     private final Map<String,Integer> metrics=new HashMap<>();
     private boolean seen,unknown,balanced,failover;
     private int remaining=300,signal;
+    // GL-X3000 returns numeric mode in the native RPC, distinct from UCI.
+    void glConfig(JSONObject data){
+        JSONObject nested=data.optJSONObject("config");
+        String mode=data.optString("mode",nested==null?"":nested.optString("mode",""));
+        if("0".equals(mode))failover=true;
+        read("kmwan","get_config",data);
+    }
     void read(String service,String method,JSONObject data){
         if(service.equals("repeater")){
             JSONObject sta=data.optJSONObject("sta");

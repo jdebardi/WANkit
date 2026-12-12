@@ -94,6 +94,20 @@ public class RpcChecks {
         configured.read("kmwan","get_config",new JSONObject("{values:{global:{mode:failover,enable:'1'},wwan:{metric:'2'},modem_0001:{metric:'1'},wan:{metric:'3'}}}"));
         check(configured.config().equals("Failover • modem_0001=1 • wwan=2 • wan=3"));
         check(configured.select(null,0).label.startsWith("Cellular"));
+        JSONObject spitz=new JSONObject("{mode:0,members:[{interface:wan,metric:3},{interface:wwan,metric:1},{interface:tethering,metric:5},{interface:modem_0001,metric:2},{interface:secondwan,metric:4}]}");
+        for(int state:new int[]{0,1,0}){
+            Wan live=new Wan();
+            live.read("repeater","get_status",new JSONObject("{signal:-69}"));
+            live.read("kmwan","get_status",new JSONObject("{wan:{status_v4:1},wwan:{status_v4:"+state+"},tethering:{status_v4:1},modem_0001:{status_v4:0},secondwan:{status_v4:1}}"));
+            live.glConfig(spitz);
+            check(!live.needConfig());
+            check(live.config().startsWith("Failover • wwan=1 • modem_0001=2"));
+            check(live.select(null,0).frame==(state==0?536:new Radio().frame()));
+            check(live.select(null,2).frame==live.select(null,0).frame);
+        }
+        Wan unknown=new Wan();
+        unknown.read("kmwan","get_config",spitz);
+        check(unknown.needConfig());
         Wan wan=new Wan();
         wan.read("repeater","get_status",new JSONObject("{signal:-67}"));
         wan.read("kmwan","get_status",new JSONObject("{wwan:{status_v4:0},modem_0001:{status_v4:0},wan:{status_v4:1}}"));

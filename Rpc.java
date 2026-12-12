@@ -115,7 +115,8 @@ final class Rpc {
                     JSONArray items=action[0].equals("modem")?data.optJSONArray("modems"):action[0].equals("iwinfo")?data.optJSONArray("devices"):null;
                     message+=items==null?"responded":items.length()+" reported";
                     if(action[0].equals("modem"))radio=Radio.parse(data);
-                    wan.read(action[0],action[1],data);
+                    if(!ubus&&action[0].equals("kmwan")&&action[1].equals("get_config"))wan.glConfig(data);
+                    else wan.read(action[0],action[1],data);
                     message+=LinkReport.read(action[0],data);
                 } catch(Rejected unavailable){message+=unavailable.getMessage();}
                 catch(JSONException malformed){message+="unexpected response";}
