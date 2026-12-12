@@ -39,7 +39,7 @@ final class UsbScan {
             }
         }catch(RuntimeException e){return "USB inventory unavailable. Try scanning again while parked.";}
         if(report.length()==0)return "No USB devices visible to Android apps.";
-        return report.append(found?"Possible modem control interface. Access not yet tested.":
+        return report.append(found?"Possible modem control interface. Use the one-time test to check access.":
             "No recognised AT port. Ethernet alone does not identify the modem.").toString();
     }
 }

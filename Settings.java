@@ -13,6 +13,7 @@ final class Settings {
     private final LinearLayout box;
     private final TextView report,usb;
     private boolean scanning;
+    private final UsbTest usbTest;
     private final Runnable rescan=new Runnable(){
         public void run(){
             if(!scanning)return;
@@ -49,8 +50,15 @@ final class Settings {
         usb=text("",15);
         usb.setTextIsSelectable(true);
         usb.setVisibility(View.GONE);
+        Button probe=button("Test Quectel signal once",null);
+        TextView reading=text("",16);
+        probe.setVisibility(View.GONE);reading.setVisibility(View.GONE);
+        usbTest=new UsbTest(activity,probe,reading);
         button("Scan USB modem",v->{
             scanning=!scanning;
+            if(!scanning)usbTest.cancel();
+            probe.setVisibility(scanning?View.VISIBLE:View.GONE);
+            reading.setVisibility(scanning?View.VISIBLE:View.GONE);
             ((Button)v).setText(scanning?"Close USB scan":"Scan USB modem");
             usb.setVisibility(scanning?View.VISIBLE:View.GONE);
             usb.removeCallbacks(rescan);
@@ -160,6 +168,7 @@ final class Settings {
             }catch(IllegalArgumentException e){path.setError("Check port (1–65535) and path, e.g. /ubus/");}
         });
     }
+    void destroy(){usbTest.cancel();}
     void start(){monitor.attach(refresh);if(scanning)rescan.run();}
     void stop(){
         usb.removeCallbacks(rescan);

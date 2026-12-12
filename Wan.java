@@ -65,6 +65,9 @@ final class Wan {
     }
     OpenRoutes routes;
     boolean disabled;
+    void prepareRoutes(){
+        if(routes!=null&&!disabled)routes.prepare(failover,balanced,metrics);
+    }
     boolean needConfig(){return !balanced&&(!failover||metrics.isEmpty()||!metrics.keySet().containsAll(up));}
     String config(){
         List<String> ids=new ArrayList<>();

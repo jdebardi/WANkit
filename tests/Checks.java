@@ -6,6 +6,9 @@ public class Checks {
         n++;
     }
     public static void main(String[] args) throws Exception {
+        check(UsbProfile.summary("+CSQ: 18,99","+QNWINFO: \"FDD LTE\",\"23415\"").equals("4G • CSQ 18/31"));
+        check(UsbProfile.summary("+CSQ: 99,99",null).equals("Network unknown • Signal unknown"));
+        check(!UsbProfile.summary(null,"private").contains("private"));
         String fixed="192.168.8.1", gw="10.0.1.1";
         check(Address.target(true,fixed,gw).equals(gw));
         check(Address.target(false,fixed,gw).equals(fixed));

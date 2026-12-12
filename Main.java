@@ -14,6 +14,7 @@ public class Main extends Activity {
         status.setText(placement.status);
         log.setText(placement.diagnostics);
     }
+    protected void onDestroy(){if(settings!=null)settings.destroy();super.onDestroy();}
     protected void onStart(){
         super.onStart();settings.start();placement.observer=this::refresh;refresh();
     }

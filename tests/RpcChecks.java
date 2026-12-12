@@ -94,6 +94,20 @@ public class RpcChecks {
         configured.read("kmwan","get_config",new JSONObject("{values:{global:{mode:failover,enable:'1'},wwan:{metric:'2'},modem_0001:{metric:'1'},wan:{metric:'3'}}}"));
         check(configured.config().equals("Failover • modem_0001=1 • wwan=2 • wan=3"));
         check(configured.select(null,0).label.startsWith("Cellular"));
+        String policyWifi="{interface:wwan,up:true,l3_device:apcli0,route:[{target:'0.0.0.0',mask:0,table:100,metric:1}]}";
+        String policyCell="{interface:modem_0001_4,up:true,route:[{target:'0.0.0.0',mask:0,table:101,metric:2}]}";
+        for(boolean online:new boolean[]{true,false,true}){
+            Wan policy=new Wan();
+            policy.routes=new OpenRoutes(new JSONArray("["+policyCell+(online?","+policyWifi:"")+"]"));
+            check(policy.select(null,0).frame==6);
+            policy.read("kmwan","get_config",new JSONObject("{values:{global:{mode:failover},wwan:{metric:1},modem_0001:{metric:2}}}"));
+            policy.prepareRoutes();
+            if(online){
+                check(policy.routes.device().equals("apcli0"));
+                policy.routes.info(new JSONObject("{mode:Client,signal:-69}"));
+            }
+            check(policy.select(null,0).frame==(online?536:new Radio().frame()));
+        }
         JSONObject spitz=new JSONObject("{mode:0,members:[{interface:wan,metric:3},{interface:wwan,metric:1},{interface:tethering,metric:5},{interface:modem_0001,metric:2},{interface:secondwan,metric:4}]}");
         for(int state:new int[]{0,1,0}){
             Wan live=new Wan();

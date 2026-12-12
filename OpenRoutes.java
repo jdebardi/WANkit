@@ -4,6 +4,7 @@ import java.util.*;
 
 final class OpenRoutes {
     private JSONObject best;
+    private final Map<String,JSONObject> policy=new HashMap<>();
     private final Map<String,JSONObject> defaults=new HashMap<>();
     private long metric=Long.MAX_VALUE;
     private boolean tied;
@@ -28,7 +29,11 @@ final class OpenRoutes {
                 String name=o.optString("interface","");
                 report.append("\n").append(name.matches("[a-zA-Z0-9_.-]{1,24}")?name:"interface")
                     .append(" • IPv4 default • metric ").append(m).append(main?"":" • policy/other");
-                if(!main)continue;
+                if(!main){
+                    if(m>=0&&r.optString("type","unicast").matches("unicast|1"))
+                        policy.put(name,o);
+                    continue;
+                }
                 defaults.put(name,o);
                 if(m<metric){metric=m;best=o;tied=false;}
                 else if(m==metric&&best!=o)tied=true;
@@ -60,21 +65,38 @@ final class OpenRoutes {
         if(station)signal=data.optInt("signal",0);
     }
     String report(){return report.length()==0?"\nNo IPv4 default routes reported":report.toString();}
+    private static String member(String name){
+        return name.matches("modem_[0-9]+_4")?name.substring(0,name.length()-2):name;
+    }
+    private boolean inferred;
+    void prepare(boolean failover,boolean balance,Map<String,Integer> metrics){
+        if(!failover||balance)return;
+        Map<String,JSONObject> candidates=new HashMap<>();
+        for(String key:defaults.keySet()){
+            if(!metrics.containsKey(member(key)))return;
+            candidates.put(member(key),defaults.get(key));
+        }
+        for(String key:policy.keySet()){
+            String id=member(key);
+            if(metrics.containsKey(id)&&!candidates.containsKey(id))candidates.put(id,policy.get(key));
+        }
+        if(candidates.isEmpty())return;
+        long low=Long.MAX_VALUE;
+        JSONObject winner=null;
+        boolean equal=false;
+        for(String id:candidates.keySet()){
+            int m=metrics.get(id);
+            if(m<low){low=m;winner=candidates.get(id);equal=false;}
+            else if(m==low)equal=true;
+        }
+        if(best!=winner){station=false;signal=0;}
+        best=winner;tied=equal;inferred=true;
+    }
     Wan.View select(Radio radio,boolean failover,boolean balance,Map<String,Integer> metrics){
         if(defaults.size()>1&&balance)return new Wan.View(540,"Load balance • multiple defaults");
-        if(defaults.size()>1&&failover&&metrics.keySet().containsAll(defaults.keySet())){
-            String winner=null;
-            long lowest=Long.MAX_VALUE;
-            for(String id:defaults.keySet()){
-                int m=metrics.get(id);
-                if(m<lowest){lowest=m;winner=id;}
-                else if(m==lowest)winner=null;
-            }
-            if(winner==null)return new Wan.View(540,"Equal failover metrics");
-            OpenRoutes chosen=new OpenRoutes(new JSONArray().put(defaults.get(winner)));
-            if(best==chosen.best){chosen.signal=signal;chosen.station=station;}
-            return chosen.describe(radio," • inferred from failover order and default routes");
-        }
+        prepare(failover,balance,metrics);
+        if(inferred)return tied?new Wan.View(540,"Equal failover metrics"):
+            describe(radio," • inferred from failover order and IPv4 routes");
         return select(radio);
     }
     Wan.View select(Radio radio){
@@ -83,7 +105,7 @@ final class OpenRoutes {
         return describe(radio," • inferred from default route, metric "+metric);
     }
     private Wan.View describe(Radio radio,String why){
-        String name=best.optString("interface",""),dev=device(),proto=best.optString("proto","");
+        String name=member(best.optString("interface","")),dev=device(),proto=best.optString("proto","");
 
         if(proto.matches("qmi|mbim|ncm|3g|modemmanager|quectel|gobinet")||
                 name.matches("modem(_[0-9]+)?|cellular|lte|5g")||dev.matches("wwan[0-9]+|rmnet.*|qmimux.*"))

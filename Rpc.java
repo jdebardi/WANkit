@@ -90,22 +90,6 @@ final class Rpc {
             message+=" • system info OK";
         }
         if(details){
-            if(ubus&&wan.routes!=null){
-                OpenRoutes routes=wan.routes;
-                message+=routes.report();
-                if(!routes.device().isEmpty()){
-                    try{
-                        routes.wireless(call(sid,"network.wireless","status",new JSONObject()));
-                        message+="\nnetwork.wireless.status • OK";
-                    }catch(Rejected e){message+="\nnetwork.wireless.status • "+e.getMessage();}
-                    catch(IOException|JSONException e){message+="\nWireless status unavailable";}
-                    try{
-                        routes.info(call(sid,"iwinfo","info",new JSONObject().put("device",routes.device())));
-                        message+="\niwinfo.info • OK";
-                    }catch(Rejected e){message+="\niwinfo.info • "+e.getMessage();}
-                    catch(IOException|JSONException e){message+="\niwinfo.info unavailable";}
-                }
-            }
             String[][] methods=ubus?new String[][]{{"modem","get_status"}}:
                     new String[][]{{"modem","get_status"},{"repeater","get_status"},{"kmwan","get_status"},{"kmwan","get_config"}};
             for(String[] action:methods){
@@ -130,6 +114,23 @@ final class Rpc {
                     message+="responded";
                 }catch(Rejected e){message+=e.getMessage();}
                 catch(IOException|JSONException e){message+="unavailable";}
+            }
+            wan.prepareRoutes();
+            if(ubus&&wan.routes!=null){
+                OpenRoutes routes=wan.routes;
+                message+=routes.report();
+                if(!routes.device().isEmpty()){
+                    try{
+                        routes.wireless(call(sid,"network.wireless","status",new JSONObject()));
+                        message+="\nnetwork.wireless.status • OK";
+                    }catch(Rejected e){message+="\nnetwork.wireless.status • "+e.getMessage();}
+                    catch(IOException|JSONException e){message+="\nWireless status unavailable";}
+                    try{
+                        routes.info(call(sid,"iwinfo","info",new JSONObject().put("device",routes.device())));
+                        message+="\niwinfo.info • OK";
+                    }catch(Rejected e){message+="\niwinfo.info • "+e.getMessage();}
+                    catch(IOException|JSONException e){message+="\niwinfo.info unavailable";}
+                }
             }
             message+="\nMulti-WAN • "+wan.config();
         }
