@@ -1,0 +1,28 @@
+package com.oceanlink.wanprobe;
+public class Checks {
+    static int n;
+    static void check(boolean ok) {
+        if(!ok) throw new AssertionError("Failed check "+(n+1));
+        n++;
+    }
+    public static void main(String[] args) throws Exception {
+        String fixed="192.168.8.1", gw="10.0.1.1";
+        check(Address.target(true,fixed,gw).equals(gw));
+        check(Address.target(false,fixed,gw).equals(fixed));
+        check(Address.target(false,fixed,"").equals(fixed));
+        check(Address.target(true,fixed,"").isEmpty());
+        for(String bad:new String[]{"","0.0.0.0","127.0.0.1","192.168.1.256","1.1.1","01.2.3.4","1.1.1.1:80","1.1.1.1@evil","224.0.0.1","169.254.169.254"})
+            check(!Address.valid(bad));
+        check(!Address.matches("",""));
+        check(!Address.matches("abc","def"));
+        check(Address.matches("abc","abc"));
+        check(Auth.crypt("Hello world!",1,"saltstri").equals("$1$saltstri$YMyguxXMBpd2TEZ.vS/3q1"));
+        check(Auth.crypt("Hello world!",5,"saltstring").equals("$5$saltstring$5B8vYYiY.CVt1RlTTf8KbXBH3hsxY/GNooZaBBGWEc5"));
+        check(Auth.crypt("Hello world!",6,"saltstring").equals("$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1"));
+        check(Auth.response("Hello world!",1,"saltstri","123456789abcdef","sha256")
+            .equals("50be48fb6c68bbfb63b94806c23dafba29e1ec15da99042a2f5c3d55429f8e22"));
+        try {Auth.response("test",1,"salt","nonce","unknown");throw new AssertionError();}
+        catch(java.security.GeneralSecurityException ok){n++;}
+        System.out.println(n+" checks passed");
+    }
+}

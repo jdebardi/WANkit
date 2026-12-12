@@ -1,0 +1,146 @@
+package com.oceanlink.wanprobe;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.Typeface;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+
+final class Settings {
+    private final Activity activity;
+    private final Monitor monitor;
+    private final LinearLayout box;
+    private final TextView gateway, target, status, identity;
+    private final Switch dynamic;
+    private final EditText fixed;
+    private final Button copy,save,test,review,forget,background;
+    private final Runnable refresh=this::render;
+    private AlertDialog dialog;
+    private String reviewing="";
+    private int dp(int units){return Math.round(units*activity.getResources().getDisplayMetrics().density);}
+    private TextView text(String label,int size){
+        TextView v=new TextView(activity);
+        v.setText(label);v.setTextSize(size);v.setPadding(0,dp(5),0,dp(5));
+        box.addView(v);
+        return v;
+    }
+    private Button button(String label,View.OnClickListener click){
+        Button b=new Button(activity);
+        b.setText(label);b.setAllCaps(false);b.setOnClickListener(click);
+        box.addView(b);
+        return b;
+    }
+    Settings(Activity activity,LinearLayout box){
+        this.activity=activity;
+        this.box=box;
+        monitor=Monitor.get(activity);
+        gateway=text("",16);
+        dynamic=new Switch(activity);
+        dynamic.setText("Use default gateway");dynamic.setChecked(monitor.auto);
+        dynamic.setMinHeight(dp(48));dynamic.setTextSize(18);
+        box.addView(dynamic);
+        fixed=new EditText(activity);
+        fixed.setHint("Fixed IPv4 address");
+        fixed.setSingleLine(true);
+        fixed.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        fixed.setText(monitor.fixed);
+        box.addView(fixed);
+        copy=button("Use current gateway",v->fixed.setText(monitor.gateway));
+        save=button("Save fixed IP",v->{
+            String ip=fixed.getText().toString().trim();
+            if(!Address.valid(ip)){fixed.setError("Enter a valid IPv4 address");return;}
+            monitor.configure(false,ip);
+        });
+        dynamic.setOnCheckedChangeListener((v,checked)->{
+            if(!checked && monitor.fixed.isEmpty()) fixed.setText(monitor.gateway);
+            if(!checked && !monitor.fixed.isEmpty()) fixed.setText(monitor.fixed);
+            String value=monitor.fixed;
+            if(!checked && value.isEmpty() && Address.valid(monitor.gateway)) value=monitor.gateway;
+            monitor.configure(checked,value);
+        });
+        target=text("",20);
+        target.setTextColor(0xff74dfc6);
+        status=text("",16);
+        identity=text("",14);
+        test=button("Test connection",v->monitor.test());
+        review=button("Review router and sign in",v->pair());
+        background=button("Start background checks",v->{
+            Intent intent=new Intent(activity,Watch.class);
+            if(monitor.background){activity.stopService(intent);return;}
+            if(android.os.Build.VERSION.SDK_INT>=33 && activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+                activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+                Toast.makeText(activity,"Allow notifications and tap Start again.",Toast.LENGTH_LONG).show();
+                return;
+            }
+            activity.startForegroundService(intent);
+        });
+        forget=button("Forget router",v->new AlertDialog.Builder(activity)
+            .setMessage("Remove the saved certificate and password and stop background checks?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
+                activity.stopService(new Intent(activity,Watch.class));
+                monitor.forget();
+            }).show());
+        text("Icon tests",21);
+    }
+    void start(){monitor.attach(refresh);}
+    void stop(){
+        if(dialog!=null) dialog.dismiss();
+        monitor.detach(refresh);
+    }
+    private void render(){
+        if(!monitor.background){
+            android.app.NotificationManager nm=activity.getSystemService(android.app.NotificationManager.class);
+            nm.createNotificationChannel(new NotificationChannel("review","Review unfamiliar router",3));
+            Watch.review(activity,monitor);
+        }
+        if(dialog!=null && !reviewing.equals(monitor.candidate)) dialog.dismiss();
+        gateway.setText("Current gateway   "+(monitor.gateway.isEmpty()?"Unavailable":monitor.gateway+"   •   "+monitor.transport));
+        for(View v:new View[]{fixed,copy,save}) v.setVisibility(monitor.auto?View.GONE:View.VISIBLE);
+        copy.setEnabled(!monitor.gateway.isEmpty());
+        target.setText("Router   "+(monitor.ip.isEmpty()?"No address":monitor.ip));
+        status.setText(monitor.status);
+        identity.setText(monitor.trusted.isEmpty()?"No saved router":"Saved SHA-256   "+monitor.trusted.substring(0,16)+"…");
+        test.setEnabled(!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
+        review.setVisibility(monitor.candidate.isEmpty()?View.GONE:View.VISIBLE);
+        forget.setVisibility(monitor.trusted.isEmpty()?View.GONE:View.VISIBLE);
+        background.setEnabled(monitor.background || !monitor.trusted.isEmpty());
+        background.setText(monitor.background?"Stop background checks":"Start background checks");
+    }
+    private void pair(){
+        final String pin=monitor.candidate;
+        if(pin.isEmpty())return;
+        reviewing=pin;
+        LinearLayout panel=new LinearLayout(activity);
+        panel.setOrientation(1);
+        panel.setPadding(dp(24),dp(8),dp(24),dp(8));
+        TextView explanation=new TextView(activity);
+        explanation.setText("Compare this SHA-256 fingerprint with your router over a trusted connection. Only continue if it matches. A successful sign-in replaces the saved router and stores the password encrypted.");
+        panel.addView(explanation);
+        TextView fingerprint=new TextView(activity);
+        fingerprint.setTypeface(Typeface.MONOSPACE);
+        fingerprint.setTextIsSelectable(true);
+        fingerprint.setTextSize(15);
+        fingerprint.setPadding(0,dp(12),0,dp(12));
+        fingerprint.setText(pin.replaceAll("(.{16})(?!$)","$1\n"));
+        panel.addView(fingerprint);
+        EditText password=new EditText(activity);
+        password.setHint("Router admin password (root)");
+        password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setSaveEnabled(false);
+        password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        panel.addView(password);
+        ScrollView scroll=new ScrollView(activity);scroll.addView(panel);
+        dialog=new AlertDialog.Builder(activity).setTitle("Trust "+monitor.ip+"?")
+                .setView(scroll).setPositiveButton("Trust and sign in",null).setNegativeButton("Cancel",null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.setOnDismissListener(d->password.setText(""));
+        dialog.show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            String value=password.getText().toString();
+            if(value.isEmpty()){password.setError("Password required");return;}
+            dialog.dismiss();
+            monitor.approve(pin,value);
+        });
+    }
+}

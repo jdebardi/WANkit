@@ -3,7 +3,9 @@ set -eu
 sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 export PATH="$sdk/build-tools/36.0.0:$PATH"
 jar="$sdk/platforms/android-36/android.jar"
-mkdir -p res/drawable out/classes ../outputs
+mkdir -p res/drawable out/classes out/check ../outputs
+javac --release 8 -d out/check Address.java Auth.java tests/Checks.java
+java -cp out/check com.oceanlink.wanprobe.Checks
 python3 icons.py
 aapt2 compile --dir res -o out/r.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml --java out -o out/base.apk out/r.zip
@@ -17,4 +19,4 @@ apk=../outputs/PulseWAN-Test.apk
 apksigner sign --ks out/test.jks --ks-pass pass:android --out "$apk" out/aligned.apk
 apksigner verify --verbose "$apk"
 aapt2 dump badging "$apk" | head -10
-zip -q ../outputs/PulseWAN-Source.zip *.java AndroidManifest.xml build.sh icons.py README.md .gitignore LICENSE
+zip -q ../outputs/PulseWAN-Source.zip tests/*.java *.java AndroidManifest.xml build.sh icons.py README.md .gitignore LICENSE

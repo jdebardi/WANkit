@@ -1,17 +1,19 @@
 package com.oceanlink.wanprobe;
 
 import android.net.*;
-import android.widget.TextView;
+import android.content.Context;
 import java.net.Inet4Address;
 
 final class Gateway extends ConnectivityManager.NetworkCallback {
     private final ConnectivityManager manager;
-    private final TextView label;
+    interface Listener { void route(Network n,String gateway,String transport); }
+    private final Listener listener;
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean started;
 
-    Gateway(TextView label) {
-        this.label = label;
-        manager = label.getContext().getSystemService(ConnectivityManager.class);
+    Gateway(Context context,Listener listener) {
+        this.listener=listener;
+        manager = context.getSystemService(ConnectivityManager.class);
     }
 
     void start() {
@@ -39,7 +41,7 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     public void onLost(Network n) { changed(); }
     public void onLinkPropertiesChanged(Network n, LinkProperties p) { changed(); }
     public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { changed(); }
-    private void changed() { label.post(this::refresh); }
+    private void changed() { handler.post(this::refresh); }
 
     // Snapshot only on change. A VPN or mobile default may hide the physical LAN.
     @SuppressWarnings("deprecation")
@@ -47,7 +49,8 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
         if (!started) return;
         Network active = manager.getActiveNetwork();
         int best = -1;
-        String result = "No IPv4 gateway on Ethernet or Wi-Fi";
+        String result = "", transport="";
+        Network selected=null;
         for (Network n : manager.getAllNetworks()) {
             NetworkCapabilities c = manager.getNetworkCapabilities(n);
             LinkProperties p = manager.getLinkProperties(n);
@@ -55,15 +58,21 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
             boolean wired = c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
             if (!wired && !c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
             int rank = n.equals(active) ? 2 : wired ? 1 : 0;
-            for (RouteInfo r : p.getRoutes()) {
-                if (rank > best && r.isDefaultRoute() && r.hasGateway()
-                        && r.getGateway() instanceof Inet4Address) {
-                    best = rank;
-                    result = "Assumed router   " + r.getGateway().getHostAddress()
-                        + (wired ? "   •   Ethernet" : "   •   Wi-Fi");
+            if(rank<=best) continue;
+            String next="";
+            for(RouteInfo r:p.getRoutes()) {
+                if(r.isDefaultRoute() && r.hasGateway() && r.getGateway() instanceof Inet4Address){
+                    next=r.getGateway().getHostAddress();
+                    break;
                 }
             }
+            if(!next.isEmpty() || selected==null) {
+                selected=n;
+                best=next.isEmpty()?-1:rank;
+                result=next;
+                transport=wired?"Ethernet":"Wi-Fi";
+            }
         }
-        label.setText(result);
+        listener.route(selected,result,transport);
     }
 }

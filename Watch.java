@@ -1,0 +1,51 @@
+package com.oceanlink.wanprobe;
+
+import android.app.*;
+import android.content.*;
+import android.os.IBinder;
+
+public class Watch extends Service {
+    private Monitor monitor;
+    private final Runnable update=this::show;
+    private NotificationManager notifications;
+
+    public void onCreate(){
+        super.onCreate();
+        notifications=getSystemService(NotificationManager.class);
+        notifications.createNotificationChannel(new NotificationChannel("watch","Router connection",2));
+        notifications.createNotificationChannel(new NotificationChannel("review","Review unfamiliar router",3));
+        monitor=Monitor.get(this);
+        monitor.background=true;
+        show();
+        monitor.attach(update);
+        monitor.publish();
+    }
+    static PendingIntent open(Context context){
+        return PendingIntent.getActivity(context,0,new Intent(context,Main.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+    }
+    static void review(Context context,Monitor monitor){
+        NotificationManager n=context.getSystemService(NotificationManager.class);
+        if(monitor.candidate.isEmpty()){n.cancel(12);return;}
+        if(!n.areNotificationsEnabled()) return;
+        n.notify(12,new Notification.Builder(context,"review").setSmallIcon(R.drawable.eth)
+                .setContentTitle("Review router at "+monitor.ip)
+                .setContentText("Sign-in withheld. Tap to check the certificate.")
+                .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open(context)).build());
+    }
+    private void show(){
+        startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(R.drawable.eth)
+            .setContentTitle("Pulse WAN • Router check").setContentText(monitor.status)
+            .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
+        review(this,monitor);
+    }
+    public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
+    public IBinder onBind(Intent intent){return null;}
+    public void onDestroy(){
+        monitor.detach(update);
+        monitor.background=false;
+        notifications.cancel(12);
+        monitor.publish();
+        super.onDestroy();
+    }
+}
