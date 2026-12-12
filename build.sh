@@ -13,6 +13,8 @@ fi
 python3 icons.py
 aapt2 compile --dir res -o out/r.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml --java out -o out/base.apk out/r.zip
+javac --release 8 -d out/check Frames.java tests/FrameChecks.java out/com/oceanlink/wanprobe/R.java
+java -cp out/check com.oceanlink.wanprobe.FrameChecks
 javac --release 8 -cp "$jar" -d out/classes *.java out/com/oceanlink/wanprobe/R.java
 d8 --min-api 31 --lib "$jar" --output out out/classes/com/oceanlink/wanprobe/*.class
 mkdir -p out/META-INF; cp LICENSE out/META-INF/LICENSE
@@ -24,3 +26,6 @@ apksigner sign --ks out/test.jks --ks-pass pass:android --out "$apk" out/aligned
 apksigner verify --verbose "$apk"
 aapt2 dump badging "$apk" | head -10
 zip -q ../outputs/PulseWAN-Source.zip tests/*.java *.java AndroidManifest.xml build.sh icons.py README.md .gitignore LICENSE
+hash=$(shasum -a 256 "$apk" | awk '{print $1}')
+sed "s/BUILD_HASH/$hash/" adb-helper.sh > ../outputs/PulseWAN-ADB-v0.6.sh
+zip -q ../outputs/PulseWAN-Source.zip adb-helper.sh

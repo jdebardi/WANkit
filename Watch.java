@@ -34,14 +34,17 @@ public class Watch extends Service {
                 .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open(context)).build());
     }
     private void show(){
-        startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(R.drawable.eth)
+        int frame=monitor.status.startsWith("Connected")?6:monitor.busy?8:7;
+        startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(Frames.signal[frame])
             .setContentTitle("Pulse WAN • Router check").setContentText(monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
+        Placement.get(this).live(frame);
         review(this,monitor);
     }
     public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
     public IBinder onBind(Intent intent){return null;}
     public void onDestroy(){
+        Placement.get(this).live(0);
         monitor.detach(update);
         monitor.background=false;
         notifications.cancel(12);

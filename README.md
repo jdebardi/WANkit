@@ -2,9 +2,9 @@
 
 Pulse WAN is a lightweight Android app for Oceanlink Pulse. It’s designed to show which connection is providing internet access, even when Android sees a USB cellular modem as Ethernet. The planned status bar indicators show cellular technology and signal strength, the active Ethernet port or Wi-Fi signal strength.
 
-**Version 0.5** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Live WAN switching and signal readings are still in development.
+**Version 0.6** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Live WAN switching and signal readings are still in development.
 
-## v0.5 • USB modem diagnostics
+## USB modem diagnostics
 
 While parked, tap **Scan USB modem** with the enclosure connected. The inventory refreshes every three seconds while visible. Copy the result or take a screenshot. It lists USB vendor/product IDs, interface numbers, class/subclass/protocol and bulk endpoint directions. No serial numbers, SIM identifiers or credentials are collected by this scan.
 
@@ -41,9 +41,20 @@ Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app ch
 - The GL.iNet challenge supports crypt algorithms 1, 5 and 6 with default rounds and MD5 or SHA-256 outer hashes. GL.iNet sign-in checks system.get_info. There are no router configuration writes. A rejected login stops scheduled retries until a manual test or pairing.
 - Network checks do not require root. The connected-device foreground service uses the CHANGE_NETWORK_STATE prerequisite and does not change routes.
 
-### Icon tests
+### Root diagnostics and icon placement
 
-While parked, test notifications first, granting permission on Android 13+. Then test native su. The optional root helper uses app_process and Android's private status bar service to request a temporary pulse_wan_probe slot for 15 seconds. No firmware edits. Record OS version, visible position, legibility, log and whether the icon disappeared. Reboot if the slot persists. A successful call does not guarantee a visible icon.
+Park before testing. No router login is required. Select **Placement → Automatic** and start the 20-second icon test. Notifications are the initial default so opening the APK never silently requests root. The selection persists. Automatic tries native su, an existing ADB helper, then notifications. Native su and ADB modes only try the chosen privileged method before falling back to notifications.
+
+- The five samples are EE only, EE with SIM 1 and 5G, VF with SIM 2 and 4G, Ethernet 2 and Wi-Fi R. Each lasts four seconds after setup. Confirm visibility yourself. A successful call only proves SystemUI accepted it.
+- The selectable log reports the visible su binary path when available, attempted syntax, errors and active method. A denied root request is not a reason to disable Android security. Use notification mode if necessary.
+- The helper only sets or clears two app-specific slots. It neither replaces Android's Ethernet icon nor changes the system partition. Stop the test to clear the samples. Reboot if an abrupt interruption leaves an icon behind.
+- During background checks the live symbol reflects router API availability, pending or failed checks. This does not establish internet connectivity or the active WAN. Android still requires a foreground-service notification.
+
+### Optional ADB helper
+
+On a trusted Mac, connect only the intended authorised device. Run the generated PulseWAN-ADB-v0.6.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+
+The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 
 ### Build and test
 
