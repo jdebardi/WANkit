@@ -93,7 +93,10 @@ final class Placement {
             }
             if(bridge==null&&!fallback&&wanted!=3){
                 if(wanted<2)log(token,Bridge.implementation());
-                for(int i=0;i<3;i++){
+                int preferred=prefs.getInt("workingSu",1);
+                boolean denied=false;
+                for(int i:new int[]{preferred,1-preferred,2}){
+                    if(denied&&i<2)continue;
                     if((wanted==1&&i==2)||(wanted==2&&i!=2))continue;
                     if(token!=version)return;
                     Bridge attempt=new Bridge();
@@ -101,13 +104,14 @@ final class Placement {
                         attempt.open(i,app.getPackageCodePath());
                         attempt.display(frame,true);
                         bridge=attempt;
+                        if(i<2)prefs.edit().putInt("workingSu",i).apply();
                         log(token,attempt.name+" • UID 0 confirmed. SystemUI accepted the icon request.");
                         break;
                     }catch(Exception e){
                         attempt.close();
                         String reason=attempt.error(e);
                         log(token,reason);
-                        if(i==0 && (reason.contains("denied")||reason.contains("not allowed")||reason.contains("error=2")||reason.contains("error=13")))i++;
+                        if(i<2 && (reason.contains("denied")||reason.contains("not allowed")||reason.contains("error=2")||reason.contains("error=13")))denied=true;
                     }
                 }
                 fallback=bridge==null;

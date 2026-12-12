@@ -7,7 +7,7 @@ mkdir -p res/drawable out/classes out/check ../outputs
 javac --release 8 -d out/check UsbProfile.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.oceanlink.wanprobe.Checks
 if [ -n "${JSON_JAR:-}" ]; then
-  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Rpc.java tests/RpcChecks.java
+  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check LinkReport.java Rpc.java tests/RpcChecks.java
   java -cp "$JSON_JAR:out/check" com.oceanlink.wanprobe.RpcChecks
 fi
 python3 icons.py
@@ -27,5 +27,5 @@ apksigner verify --verbose "$apk"
 aapt2 dump badging "$apk" | head -10
 zip -q ../outputs/PulseWAN-Source.zip tests/*.java *.java AndroidManifest.xml build.sh icons.py README.md .gitignore LICENSE
 hash=$(shasum -a 256 "$apk" | awk '{print $1}')
-sed "s/BUILD_HASH/$hash/" adb-helper.sh > ../outputs/PulseWAN-ADB-v0.6.sh
+sed "s/BUILD_HASH/$hash/" adb-helper.sh > ../outputs/PulseWAN-ADB-v0.7.sh
 zip -q ../outputs/PulseWAN-Source.zip adb-helper.sh

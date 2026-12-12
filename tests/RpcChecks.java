@@ -32,6 +32,7 @@ public class RpcChecks {
                 return success(new JSONObject().put("interface",new JSONArray()
                     .put(new JSONObject().put("up",true)).put(new JSONObject().put("up",false))));
             if(key.equals("iwinfo/devices"))return success(new JSONObject().put("devices",new JSONArray().put("wlan0")));
+            if(key.equals("kmwan/get_status")||key.equals("repeater/get_status"))return reply(new JSONArray().put(4));
             if(key.equals("modem/get_status"))return reply(new JSONArray().put(6));
             throw new AssertionError(key);
         };
@@ -62,6 +63,13 @@ public class RpcChecks {
         try{broken.probe();throw new AssertionError();}catch(Rpc.Protocol expected){n++;}
         Rpc denied=new Rpc(true,true,(m,p)->reply(new JSONArray().put(6)));
         try{denied.login("reader","test");throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        String links=LinkReport.read("kmwan",new JSONObject("{'interfaces':[{'interface':'modem_0001','status_v4':0,'status_v6':1},{'interface':'wwan','status_v4':1}]}"));
+        check(links.contains("modem_0001 • IPv4 up / IPv6 down")&&links.contains("wwan • IPv4 down / IPv6 ?"));
+        String sim=LinkReport.read("modem",new JSONObject("{'modems':[{'current_sim':1,'simcard':{'iccid':'secret','band':'LTE Band 4','signal':{'rsrp':-95}}}]}"));
+        check(sim.contains("current_sim=1")&&sim.contains("rsrp=-95")&&!sim.contains("secret"));
+        String wifi=LinkReport.read("repeater",new JSONObject("{'status':'connected','signal':-66,'ssid':'private','password':'secret'}"));
+        check(wifi.contains("signal=-66")&&!wifi.contains("private")&&!wifi.contains("secret"));
+        check(!nativeApi.verify("abc",true).contains("iwinfo"));
         System.out.println(n+" RPC checks passed");
     }
 }

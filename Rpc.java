@@ -83,12 +83,15 @@ final class Rpc {
             message+=" • system info OK";
         }
         if(details){
-            for(String[] action:new String[][]{{"modem","get_status"},{"iwinfo","devices"}}){
+            String[][] methods=ubus?new String[][]{{"modem","get_status"},{"iwinfo","devices"},{"repeater","get_status"},{"kmwan","get_status"}}:
+                    new String[][]{{"modem","get_status"},{"repeater","get_status"},{"kmwan","get_status"}};
+            for(String[] action:methods){
                 message+="\n"+action[0]+"."+action[1]+" • ";
                 try{
                     JSONObject data=call(sid,action[0],action[1],new JSONObject());
-                    JSONArray items=data.optJSONArray(action[0].equals("modem")?"modems":"devices");
+                    JSONArray items=action[0].equals("modem")?data.optJSONArray("modems"):action[0].equals("iwinfo")?data.optJSONArray("devices"):null;
                     message+=items==null?"responded":items.length()+" reported";
+                    message+=LinkReport.read(action[0],data);
                 } catch(Rejected | JSONException unavailable){message+="unavailable or denied";}
                 catch(IOException unavailable){message+="request failed";}
             }

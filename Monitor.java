@@ -137,8 +137,13 @@ final class Monitor implements Gateway.Listener {
             try {
                 if(!manual && previous!=null && !saved(current).isEmpty()){
                     try {
-                        String summary=new Router(lan,host,saved(current),current).rpc.verify(previous,false);
-                        ui.post(()->{if(token==generation) finish(summary,30000);});
+                        String summary=new Router(lan,host,saved(current),current).rpc.verify(previous,true);
+                        ui.post(()->{
+                            if(token!=generation)return;
+                            int i=summary.indexOf('\n');
+                            details=i<0?"":summary.substring(i+1);
+                            finish(i<0?summary:summary.substring(0,i),30000);
+                        });
                         return;
                     } catch(SSLException | Rpc.Rejected reconnect) {
                         // Check identity before trying to log in again.
@@ -222,7 +227,7 @@ final class Monitor implements Gateway.Listener {
             } catch(Exception e){
                 ui.post(()->{
                     if(token!=generation)return;
-                    session=null;
+                    session=null;details="";
                     if(e instanceof Rpc.Rejected){
                         paused=true;
                         candidate=password==null?trusted:approval;
