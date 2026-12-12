@@ -6,6 +6,10 @@ import org.json.*;
 final class Rpc {
     static final String ANON="00000000000000000000000000000000";
     static class Rejected extends IOException {
+        Rejected(JSONObject error){
+            super(error!=null&&error.opt("code") instanceof Number?
+                "JSON-RPC error "+error.optInt("code"):"RPC rejected (no numeric code)");
+        }
         Rejected(){super("unavailable or denied");}
         Rejected(int code){super(code==6?"permission denied":code==4?"object missing":code==3?"method missing":"ubus code "+code);}
     }
@@ -42,11 +46,22 @@ final class Rpc {
     private JSONObject call(String sid,String service,String method,JSONObject body) throws Exception {
         if(!paired) throw new SecurityException();
         JSONObject reply=wire.post("call",args(sid,service,method,body));
-        if(!reply.isNull("error")) throw new Rejected();
+        if(!reply.isNull("error")) throw ubus?new Rejected(reply.optJSONObject("error")):new Rejected();
         if(!ubus) return reply.getJSONObject("result");
         JSONArray result=reply.getJSONArray("result");
         if(result.getInt(0)!=0) throw new Rejected(result.getInt(0));
         return result.getJSONObject(1);
+    }
+    private String signalAccess(String sid){
+        try{
+            JSONObject response=call(sid,"session","access",new JSONObject()
+                .put("scope","ubus").put("object","modem.signal").put("function","get_signals"));
+            Object allowed=response.opt("access");
+            if(Boolean.TRUE.equals(allowed))return "permission allowed";
+            if(Boolean.FALSE.equals(allowed))return "permission denied";
+        }catch(Rejected e){return "permission unknown ("+e.getMessage()+")";}
+        catch(Exception ignored){}
+        return "permission unknown";
     }
     String login(String user,String password) throws Exception {
         if(!paired) throw new SecurityException();
@@ -148,7 +163,10 @@ final class Rpc {
                         radio=sample;
                         message+=radio.label();
                     }
-                }catch(Rejected e){message+=e.getMessage();}
+                }catch(Rejected e){
+                    message+=e.getMessage();
+                    if(e.getMessage().contains("RPC"))message+=" • "+signalAccess(sid);
+                }
                 catch(IOException|JSONException e){message+="request failed or unexpected response";}
             }
             message+="\nMulti-WAN • "+wan.config();

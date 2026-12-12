@@ -50,6 +50,23 @@ public class RpcChecks {
         check(report.contains("1/2") && report.contains("permission denied") && report.contains("No IPv4 default"));
         try{paired.verify("expired",false);throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
         check(report.contains("modem.signal.get_signals • object missing"));
+        for(boolean allowed:new boolean[]{true,false}){
+            Rpc refused=new Rpc(true,true,(m,p)->{
+                JSONArray a=(JSONArray)p;
+                if(a.getString(1).equals("modem.signal"))
+                    return new JSONObject("{error:{code:-32002,message:private}}");
+                if(a.getString(1).equals("session")){
+                    JSONObject body=a.getJSONObject(3);
+                    check(a.getString(0).equals(sid)&&a.getString(2).equals("access")
+                        &&body.getString("object").equals("modem.signal")&&body.getString("function").equals("get_signals"));
+                    return success(new JSONObject().put("access",allowed));
+                }
+                return bus.post(m,p);
+            });
+            String info=refused.verify(sid,true);
+            check(info.contains("JSON-RPC error -32002 • permission "+(allowed?"allowed":"denied"))
+                &&!info.contains("private")&&refused.radio==null);
+        }
         Rpc signal=new Rpc(true,true,(m,p)->{
             JSONArray a=(JSONArray)p;
             if(!a.getString(1).equals("modem.signal"))return bus.post(m,p);
