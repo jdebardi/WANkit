@@ -5,7 +5,10 @@ import org.json.*;
 
 final class Rpc {
     static final String ANON="00000000000000000000000000000000";
-    static class Rejected extends IOException {}
+    static class Rejected extends IOException {
+        Rejected(){super("unavailable or denied");}
+        Rejected(int code){super(code==6?"permission denied":code==4?"object missing":code==3?"method missing":"ubus code "+code);}
+    }
     static class Protocol extends IOException {}
     interface Wire {JSONObject post(String method,Object params) throws Exception;}
     private final Wire wire;
@@ -42,7 +45,7 @@ final class Rpc {
         if(!reply.isNull("error")) throw new Rejected();
         if(!ubus) return reply.getJSONObject("result");
         JSONArray result=reply.getJSONArray("result");
-        if(result.getInt(0)!=0) throw new Rejected();
+        if(result.getInt(0)!=0) throw new Rejected(result.getInt(0));
         return result.getJSONObject(1);
     }
     String login(String user,String password) throws Exception {
@@ -71,6 +74,7 @@ final class Rpc {
             try {
                 JSONObject dump=call(sid,"network.interface","dump",new JSONObject());
                 JSONArray interfaces=dump.getJSONArray("interface");
+                wan.routes=new OpenRoutes(interfaces);
                 int up=0;
                 for(int i=0;i<interfaces.length();i++)
                     if(interfaces.getJSONObject(i).optBoolean("up")) up++;
@@ -86,7 +90,23 @@ final class Rpc {
             message+=" • system info OK";
         }
         if(details){
-            String[][] methods=ubus?new String[][]{{"modem","get_status"},{"iwinfo","devices"},{"repeater","get_status"},{"kmwan","get_status"},{"kmwan","get_config"}}:
+            if(ubus&&wan.routes!=null){
+                OpenRoutes routes=wan.routes;
+                message+=routes.report();
+                if(!routes.device().isEmpty()){
+                    try{
+                        routes.wireless(call(sid,"network.wireless","status",new JSONObject()));
+                        message+="\nnetwork.wireless.status • OK";
+                    }catch(Rejected e){message+="\nnetwork.wireless.status • "+e.getMessage();}
+                    catch(IOException|JSONException e){message+="\nWireless status unavailable";}
+                    try{
+                        routes.info(call(sid,"iwinfo","info",new JSONObject().put("device",routes.device())));
+                        message+="\niwinfo.info • OK";
+                    }catch(Rejected e){message+="\niwinfo.info • "+e.getMessage();}
+                    catch(IOException|JSONException e){message+="\niwinfo.info unavailable";}
+                }
+            }
+            String[][] methods=ubus?new String[][]{{"modem","get_status"}}:
                     new String[][]{{"modem","get_status"},{"repeater","get_status"},{"kmwan","get_status"},{"kmwan","get_config"}};
             for(String[] action:methods){
                 message+="\n"+action[0]+"."+action[1]+" • ";
@@ -97,9 +117,20 @@ final class Rpc {
                     if(action[0].equals("modem"))radio=Radio.parse(data);
                     wan.read(action[0],action[1],data);
                     message+=LinkReport.read(action[0],data);
-                } catch(Rejected | JSONException unavailable){message+="unavailable or denied";}
+                } catch(Rejected unavailable){message+=unavailable.getMessage();}
+                catch(JSONException malformed){message+="unexpected response";}
                 catch(IOException unavailable){message+="request failed";}
             }
+            if(wan.needConfig()){
+                message+="\nuci.get kmwan • ";
+                try{
+                    JSONObject cfg=call(sid,"uci","get",new JSONObject().put("config","kmwan"));
+                    wan.read("kmwan","get_config",cfg);
+                    message+="responded";
+                }catch(Rejected e){message+=e.getMessage();}
+                catch(IOException|JSONException e){message+="unavailable";}
+            }
+            message+="\nMulti-WAN • "+wan.config();
         }
         return message;
     }

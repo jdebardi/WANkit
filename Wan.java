@@ -28,6 +28,8 @@ final class Wan {
         }else if(value instanceof JSONObject){
             JSONObject o=(JSONObject)value;
             String mode=o.optString("mode","").toLowerCase(Locale.ROOT).replaceAll("[ _-]","");
+            if(key.equals("global")||"global".equals(o.optString(".type")))
+                disabled|=o.optInt("enable",1)==0||!o.optBoolean("enable",true);
             balanced|=mode.contains("balance")||mode.equals("balancing");
             failover|=mode.equals("failover");
             String id=o.optString("interface",o.optString("ifname",o.optString("name",key)));
@@ -54,7 +56,20 @@ final class Wan {
             }
         }
     }
+    OpenRoutes routes;
+    boolean disabled;
+    boolean needConfig(){return !balanced&&(!failover||metrics.isEmpty()||!metrics.keySet().containsAll(up));}
+    String config(){
+        List<String> ids=new ArrayList<>();
+        for(String id:metrics.keySet())if(id.matches("wan|wwan|secondwan|tethering|modem(_[0-9]+)?"))ids.add(id);
+        Collections.sort(ids,(a,b)->Integer.compare(metrics.get(a),metrics.get(b)));
+        StringBuilder line=new StringBuilder(disabled?"Disabled":balanced?"Load balance":failover?"Failover":"Mode unknown");
+        for(String id:ids)line.append(" • ").append(id).append("=").append(metrics.get(id));
+        return line.toString();
+    }
     View select(Radio radio,int choice){
+        if(disabled)return routes==null?new View(6,"Multi-WAN disabled"):routes.select(radio);
+        if(!seen&&routes!=null)return routes.select(radio,failover,balanced,metrics);
         if(!seen||unknown||remaining<0)return new View(6,"IPv4 WAN status incomplete");
         if(up.isEmpty())return new View(7,"No IPv4 WAN up");
         String id=null,reason="only IPv4 link up";
@@ -79,13 +94,16 @@ final class Wan {
         if(id==null)return new View(540,"Multiple IPv4 links up • priority unknown");
         String suffix=" • "+reason;
         if(id.equals("wwan")){
-            boolean known=signal<0&&signal>=-127;
-            int level=!known?0:signal>=-55?4:signal>=-67?3:signal>=-75?2:1;
-            return new View(534+level,"Wi-Fi repeater"+(known?" "+signal+" dBm":"")+suffix);
+            return wifi(signal,suffix);
         }
         if(id.equals("wan")||id.equals("secondwan"))
             return new View(id.equals("wan")?539:541,"Ethernet "+(id.equals("wan")?"1":"2")+suffix);
-        if(id.startsWith("modem"))return new View(radio==null?6:radio.frame(),"Cellular"+suffix);
+        if(id.startsWith("modem"))return new View(radio==null?new Radio().frame():radio.frame(),"Cellular"+suffix);
         return new View(6,"Tethering"+suffix);
+    }
+    static View wifi(int signal,String suffix){
+            boolean known=signal<0&&signal>=-127;
+            int level=!known?0:signal>=-55?4:signal>=-67?3:signal>=-75?2:1;
+            return new View(534+level,"Wi-Fi repeater"+(known?" "+signal+" dBm":"")+suffix);
     }
 }

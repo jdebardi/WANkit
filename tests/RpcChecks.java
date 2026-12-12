@@ -31,6 +31,10 @@ public class RpcChecks {
             if(key.equals("network.interface/dump"))
                 return success(new JSONObject().put("interface",new JSONArray()
                     .put(new JSONObject().put("up",true)).put(new JSONObject().put("up",false))));
+            if(key.equals("uci/get")){
+                check(a.getJSONObject(3).getString("config").equals("kmwan"));
+                return reply(new JSONArray().put(4));
+            }
             if(key.equals("iwinfo/devices"))return success(new JSONObject().put("devices",new JSONArray().put("wlan0")));
             if(key.equals("kmwan/get_config")||key.equals("kmwan/get_status")||key.equals("repeater/get_status"))return reply(new JSONArray().put(4));
             if(key.equals("modem/get_status"))return reply(new JSONArray().put(6));
@@ -42,7 +46,7 @@ public class RpcChecks {
         Rpc paired=new Rpc(true,true,bus);
         check(paired.login("reader","test").equals(sid));
         String report=paired.verify(sid,true);
-        check(report.contains("1/2") && report.contains("unavailable or denied") && report.contains("1 reported"));
+        check(report.contains("1/2") && report.contains("permission denied") && report.contains("No IPv4 default"));
         try{paired.verify("expired",false);throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
         Rpc.Wire gl=(method,params)->{
             check(!params.toString().contains("Hello world!"));
@@ -63,6 +67,33 @@ public class RpcChecks {
         try{broken.probe();throw new AssertionError();}catch(Rpc.Protocol expected){n++;}
         Rpc denied=new Rpc(true,true,(m,p)->reply(new JSONArray().put(6)));
         try{denied.login("reader","test");throw new AssertionError();}catch(Rpc.Rejected expected){n++;}
+        String defaults="route:[{target:'0.0.0.0',mask:0}]";
+        String wifiRoute="{interface:wwan,up:true,l3_device:wlan0,metric:10,"+defaults+"}";
+        String modemRoute="{interface:modem_0001,up:true,metric:20,"+defaults+"}";
+        JSONArray routes=new JSONArray("[{interface:lan,up:true},{interface:wan,up:false,"+defaults+"},"+wifiRoute+","+modemRoute+"]");
+        Rpc generic=new Rpc(true,true,(m,p)->{
+            JSONArray q=(JSONArray)p;
+            if(q.getString(1).equals("network.interface"))return success(new JSONObject().put("interface",routes));
+            if(q.getString(1).equals("iwinfo")){
+                check(q.getJSONObject(3).getString("device").equals("wlan0"));
+                return success(new JSONObject("{mode:Client,signal:-67,ssid:private}"));
+            }
+            return reply(new JSONArray().put(4));
+        });
+        String summary=generic.verify(sid,true);
+        check(!summary.contains("private")&&summary.contains("object missing"));
+        check(generic.wan.select(null,0).frame==537);
+        routes.getJSONObject(2).put("up",false);
+        generic.verify(sid,true);
+        check(generic.wan.select(null,0).label.startsWith("Cellular"));
+        check(new OpenRoutes(new JSONArray("["+wifiRoute+","+modemRoute.replace("20","10")+"]")).select(null).frame==540);
+        check(new OpenRoutes(new JSONArray("["+wifiRoute.replace("mask:0","mask:0,table:100")+"]")).select(null).frame==6);
+        check(new OpenRoutes(new JSONArray("["+wifiRoute.replace("mask:0","mask:24")+"]")).select(null).frame==6);
+        Wan configured=new Wan();
+        configured.routes=new OpenRoutes(new JSONArray("["+wifiRoute+","+modemRoute+"]"));
+        configured.read("kmwan","get_config",new JSONObject("{values:{global:{mode:failover,enable:'1'},wwan:{metric:'2'},modem_0001:{metric:'1'},wan:{metric:'3'}}}"));
+        check(configured.config().equals("Failover • modem_0001=1 • wwan=2 • wan=3"));
+        check(configured.select(null,0).label.startsWith("Cellular"));
         Wan wan=new Wan();
         wan.read("repeater","get_status",new JSONObject("{signal:-67}"));
         wan.read("kmwan","get_status",new JSONObject("{wwan:{status_v4:0},modem_0001:{status_v4:0},wan:{status_v4:1}}"));
