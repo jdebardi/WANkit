@@ -58,6 +58,9 @@ final class Placement {
         ui.removeCallbacks(advance);testing=false;show(true);
     }
     void leaveScreen(){if(testing)stopTest();}
+    void redraw(){
+        if(!testing&&live!=0)show(false);
+    }
     void live(int frame){
         if(live==frame)return;
         live=frame;

@@ -6,7 +6,7 @@ jar="$sdk/platforms/android-36/android.jar"
 version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"])')
 [[ "$version" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]] || exit 1
 mkdir -p res/drawable out/classes out/check ../outputs
-javac --release 8 -d out/check UsbProfile.java Direct.java RouterPath.java Ethernet.java Port.java Api.java Address.java Auth.java tests/Checks.java
+javac --release 8 -d out/check ResumePolicy.java UsbProfile.java Direct.java RouterPath.java Ethernet.java Port.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.jdebardi.wankit.Checks
 if [ -n "${JSON_JAR:-}" ]; then
   javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Radio.java Links.java Wan.java OpenRoutes.java LinkReport.java Rpc.java tests/RpcChecks.java

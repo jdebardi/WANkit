@@ -57,7 +57,7 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
 
     // Snapshot only on change. A VPN or mobile default may hide the physical LAN.
     @SuppressWarnings("deprecation")
-    private void refresh() {
+    void refresh() {
         if (!started) return;
         Network active = manager.getActiveNetwork();
         local.clear();networks.clear();paths.clear();primary="";

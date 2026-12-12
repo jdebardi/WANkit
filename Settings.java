@@ -121,14 +121,13 @@ final class Settings {
         test=button("Test connection",v->monitor.test());
         review=button("Review router and sign in",v->pair());
         background=button("Start background checks",v->{
-            Intent intent=new Intent(activity,Watch.class);
-            if(monitor.background){activity.stopService(intent);return;}
+            if(monitor.background){Startup.stop(activity);return;}
             if(android.os.Build.VERSION.SDK_INT>=33 && activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
                 activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
                 Toast.makeText(activity,"Allow notifications and tap Start again.",Toast.LENGTH_LONG).show();
                 return;
             }
-            activity.startForegroundService(intent);
+            Startup.start(activity);
         });
         button("Right-side background notification settings",v->{
             Watch.createChannel(activity);
@@ -143,7 +142,7 @@ final class Settings {
         forget=button("Forget router",v->new AlertDialog.Builder(activity)
             .setMessage("Forget this endpoint only and stop background checks?")
             .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
-                activity.stopService(new Intent(activity,Watch.class));
+                Startup.stop(activity);
                 monitor.forget();
             }).show());
         text("Icon tests",21);

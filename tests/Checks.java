@@ -38,6 +38,14 @@ public class Checks {
         check(RouterPath.choose(paths,"10.101.8.1","wlan0","eth0",hardware).equals("wlan0"));
         check(RouterPath.choose(paths,"","","eth0",hardware).equals("eth2"));
         check(RouterPath.choose(paths,"","","wlan0",hardware).equals("wlan0"));
+        check(ResumePolicy.restore(true,true,true));
+        check(!ResumePolicy.restore(false,true,true));
+        check(!ResumePolicy.restore(true,false,true));
+        check(!ResumePolicy.restore(true,true,false));
+        check(ResumePolicy.slept(3600010,10));
+        check(!ResumePolicy.slept(61000,61000));
+        check(!ResumePolicy.slept(14999,10000));
+        check(ResumePolicy.slept(15000,10000));
         String fixed="192.168.8.1", gw="10.0.1.1";
         check(Address.target(true,fixed,gw).equals(gw));
         check(Address.target(false,fixed,gw).equals(fixed));

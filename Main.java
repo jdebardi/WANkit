@@ -18,6 +18,7 @@ public class Main extends Activity {
     Settings dialogs;
     LinearLayout root,body;
     ScrollView scroll;
+    String exitInfo;
     int page,scenario,previous;
     boolean demo,wide;
     Links links;
@@ -94,7 +95,10 @@ public class Main extends Activity {
     protected void onSaveInstanceState(Bundle b){
         b.putInt("previous",previous);b.putInt("page",page);b.putBoolean("demo",demo);b.putInt("scenario",scenario);super.onSaveInstanceState(b);
     }
-    protected void onStart(){super.onStart();m.attach(update);}
+    protected void onStart(){
+        super.onStart();m.attach(update);
+        if(!m.background&&Startup.wanted(this))Startup.restore(this,"App reopened");
+    }
     protected void onStop(){
         if(dialogs!=null)dialogs.dismissPairing();
         m.detach(update);super.onStop();
@@ -299,11 +303,29 @@ public class Main extends Activity {
                 .setPositiveButton("Enable",(d,i)->m.enableUsb(true)).setNegativeButton("Cancel",null).show();
         });
         row(net,"Status bar","Placement, operator, SIM and Wi-Fi letter","",MINT,()->{previous=SETTINGS;go(DISPLAY);});
+        if(!demo){
+            space(body,22);eyebrow(body,"STARTUP & WAKE");space(body,10);
+            LinearLayout startup=card(body);
+            boolean wanted=Startup.wanted(this);
+            row(startup,"Resume after boot","Start background checks to enable. Stop to disable.",wanted?"On":"Off",wanted?MINT:MUTED,()->{
+                if(wanted){Startup.stop(this);render(false);}
+                else if(m.enabled()||!m.trusted.isEmpty())toggle();
+                else go(CONNECT);
+            });
+            if(exitInfo==null)exitInfo=Startup.previousExit(this);
+            text(startup,Startup.last(this),14,MUTED);
+            space(startup,10);text(startup,exitInfo,14,MUTED);
+            row(startup,"Android app settings","Check battery and startup permissions","",MINT,()->{
+                try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:"+getPackageName())));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"Open WANkit in Android Settings.",Toast.LENGTH_SHORT).show();}
+            });
+        }
         space(body,22);eyebrow(body,"TOOLS");space(body,10);
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.21",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.22",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -443,12 +465,11 @@ public class Main extends Activity {
                 .putString(prefix+"type",Links.types[types.getSelectedItemPosition()]).apply();m.publish();}).show();
     }
     void toggle(){
-        Intent i=new Intent(this,Watch.class);
-        if(m.background){stopService(i);return;}
+        if(m.background){Startup.stop(this);return;}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);return;
         }
-        if(m.enabled()||!m.trusted.isEmpty())startForegroundService(i);
+        if(m.enabled()||!m.trusted.isEmpty())Startup.start(this);
     }
     public void onRequestPermissionsResult(int n,String[] p,int[] results){
         super.onRequestPermissionsResult(n,p,results);

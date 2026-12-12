@@ -2,7 +2,7 @@ package com.jdebardi.wankit;
 
 import android.app.*;
 import android.content.*;
-import android.os.IBinder;
+import android.os.*;
 
 public class Watch extends Service {
     static final String BACKGROUND="right_monitor";
@@ -16,6 +16,30 @@ public class Watch extends Service {
     private final Runnable update=this::show;
     private NotificationManager notifications;
 
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private long elapsed,uptime,lastWake=-10000;
+    private final BroadcastReceiver screen=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){
+            if(Intent.ACTION_SCREEN_ON.equals(i.getAction()))resumeChecks("Screen wake");
+        }
+    };
+    private void resumeChecks(String why){
+        long now=SystemClock.elapsedRealtime();
+        if(now-lastWake<3000||!Startup.wanted(this))return;
+        lastWake=now;
+        Startup.record(this,why);
+        monitor.wake();
+        Placement.get(this).redraw();
+        monitor.publish();
+    }
+    private final Runnable clock=new Runnable(){
+        public void run(){
+            long now=SystemClock.elapsedRealtime(),up=SystemClock.uptimeMillis();
+            if(ResumePolicy.slept(now-elapsed,up-uptime))resumeChecks("Sleep recovery");
+            elapsed=now;uptime=up;
+            handler.postDelayed(this,10000);
+        }
+    };
     public void onCreate(){
         super.onCreate();
         notifications=getSystemService(NotificationManager.class);
@@ -26,6 +50,11 @@ public class Watch extends Service {
         monitor=Monitor.get(this);
         monitor.background=true;
         show();
+        IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_ON);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screen,filter);
+        elapsed=SystemClock.elapsedRealtime();uptime=SystemClock.uptimeMillis();
+        handler.postDelayed(clock,10000);
         monitor.attach(update);
         monitor.publish();
     }
@@ -58,9 +87,16 @@ public class Watch extends Service {
         Placement.get(this).live(frame);
         review(this,monitor);
     }
-    public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
+    public int onStartCommand(Intent i,int flags,int id){
+        if(!Startup.wanted(this)){stopSelf(id);return START_NOT_STICKY;}
+        Startup.record(this,i==null?"Service restored":i.getStringExtra("reason"));
+        monitor.publish();
+        return START_STICKY;
+    }
     public IBinder onBind(Intent intent){return null;}
     public void onDestroy(){
+        handler.removeCallbacks(clock);
+        unregisterReceiver(screen);
         Placement.get(this).placementChanged=null;
         Placement.get(this).live(0);
         monitor.detach(update);
