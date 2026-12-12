@@ -9,7 +9,7 @@ mkdir -p res/drawable out/classes out/check ../outputs
 javac --release 8 -d out/check UsbProfile.java Api.java Address.java Auth.java tests/Checks.java
 java -cp out/check com.jdebardi.wankit.Checks
 if [ -n "${JSON_JAR:-}" ]; then
-  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Radio.java Wan.java OpenRoutes.java LinkReport.java Rpc.java tests/RpcChecks.java
+  javac --release 8 -cp "$JSON_JAR:out/check" -d out/check Radio.java Links.java Wan.java OpenRoutes.java LinkReport.java Rpc.java tests/RpcChecks.java
   java -cp "$JSON_JAR:out/check" com.jdebardi.wankit.RpcChecks
 fi
 python3 icons.py

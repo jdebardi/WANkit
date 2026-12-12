@@ -41,3 +41,23 @@ for level in range(5):
     paths=['M8 20Q11 18 14 20L11 24Z','M5 16Q11 12 17 16L15 19Q11 16 7 19Z','M2 12Q8 8 14 10V13Q9 11 4 15Z','M0 8Q6 4 14 5V8Q7 7 2 11Z']
     vector('wr'+str(level),[('M16 1H23V8H21L24 12H21L18 8V12H16Z M18 3V6H21V3Z',1)]+[(p,1 if i<level else .28) for i,p in enumerate(paths)])
 vector('monitor_dot',[('M9 9H15V15H9Z',1)])
+with open('res/drawable/brand.xml','w') as f:
+    f.write('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#101E28" android:pathData="M0 0H48V48H0Z"/><path android:fillColor="#67F5CE" android:pathData="M6 15H12L17 28L22 18H26L31 28L37 11H43L34 36H28L24 27L20 36H14Z"/></vector>')
+# Five columns per glyph. Each bit is a row in the Wi-Fi marker.
+alphabet=[
+ [126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,34,28],
+ [127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,122],[127,8,8,8,127],
+ [65,65,127,65,65],[32,64,65,63,1],[127,8,20,34,65],[127,64,64,64,64],
+ [127,2,12,2,127],[127,4,8,16,127],[62,65,65,65,62],[127,9,9,9,6],
+ [62,65,81,33,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],
+ [63,64,64,64,63],[31,32,64,32,31],[127,32,24,32,127],[99,20,8,20,99],
+ [3,4,120,4,3],[97,81,73,69,67]]
+markers=[]
+for i,columns in enumerate(alphabet):
+    glyph=' '.join(f'M{15+x*1.75} {1+y*1.6}h1.75v1.6h-1.75Z' for x,bits in enumerate(columns) for y in range(7) if bits&(1<<y))
+    for level in range(5):
+        name=f'marker_{i}_{level}'
+        markers.append('R.drawable.'+name)
+        vector(name,[(glyph,1)]+[(p,1 if j<level else .28) for j,p in enumerate(paths)])
+with open('out/generated/RadioIds.java','a') as f:
+    f.write(' final class Markers {static final int[] ids={'+','.join(markers)+'};}')

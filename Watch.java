@@ -47,11 +47,13 @@ public class Watch extends Service {
         Radio radio=monitor.radio;
         Wan.View selected=monitor.selection();
         if(selected!=null)frame=selected.frame;
+        int raw=frame;
+        frame=Frames.style(frame,monitor.prefs.getBoolean("spn",true),monitor.prefs.getBoolean("sim",true),monitor.prefs.getString("marker","R"));
         Placement placement=Placement.get(this);
         boolean right=placement.right;
         startForeground(right?13:11,new Notification.Builder(this,right?BACKGROUND:"watch")
             .setSmallIcon(right?R.drawable.monitor_dot:Frames.signal[frame])
-            .setContentTitle(selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(radio!=null&&frame==radio.frame()?radio.label():monitor.status)
+            .setContentTitle(selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(radio!=null&&raw==radio.frame()?radio.label():monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
         review(this,monitor);

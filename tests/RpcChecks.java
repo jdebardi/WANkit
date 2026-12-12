@@ -135,6 +135,15 @@ public class RpcChecks {
         Wan wired=new Wan();
         wired.read("kmwan","get_status",new JSONObject("{secondwan:{status_v4:0}}"));
         check(wired.select(null,0).frame==541);
+        Wan custom=new Wan();
+        custom.read("kmwan","get_status",new JSONObject("{foo:{status_v4:0},wan:{status_v4:1}}"));
+        Wan.View guess=custom.select(null,0);
+        check(custom.links.selected.equals("foo")&&custom.links.type("foo",guess.frame).equals("Other"));
+        check(Links.map(guess,"Ethernet 2","Dock",null).frame==541);
+        check(Links.map(guess,"Wi-Fi","",null).frame==534);
+        check(Links.map(guess,"Ignore","",null).frame==6);
+        check(Links.map(guess,"Automatic","",null)==guess);
+        check(Links.map(guess,"Cellular","Mobile",null).label.startsWith("Mobile"));
         String links=LinkReport.read("kmwan",new JSONObject("{'interfaces':[{'interface':'modem_0001','status_v4':0,'status_v6':1},{'interface':'wwan','status_v4':1}]}"));
         check(links.contains("modem_0001 • IPv4 up / IPv6 down")&&links.contains("wwan • IPv4 down / IPv6 ?"));
         String sim=LinkReport.read("modem",new JSONObject("{'modems':[{'current_sim':1,'simcard':{'iccid':'secret','band':'LTE Band 4','signal':{'rsrp':-95}}}]}"));

@@ -134,7 +134,7 @@ final class Settings {
             }).show());
         text("Icon tests",21);
     }
-    private void providers(){
+    void providers(){
         new AlertDialog.Builder(activity).setTitle("API provider")
             .setSingleChoiceItems(Api.labels(),monitor.mode,(d,i)->{
                 d.dismiss();
@@ -168,7 +168,9 @@ final class Settings {
             }catch(IllegalArgumentException e){path.setError("Check port (1–65535) and path, e.g. /ubus/");}
         });
     }
-    void destroy(){usbTest.cancel();}
+    void dismissPairing(){if(dialog!=null)dialog.dismiss();}
+    void checkPairing(){if(dialog!=null&&!reviewing.equals(monitor.candidate))dialog.dismiss();}
+    void destroy(){usbTest.cancel();dismissPairing();}
     void start(){monitor.attach(refresh);if(scanning)rescan.run();}
     void stop(){
         usb.removeCallbacks(rescan);
@@ -181,7 +183,7 @@ final class Settings {
             nm.createNotificationChannel(new NotificationChannel("review","Review unfamiliar router",3));
             Watch.review(activity,monitor);
         }
-        if(dialog!=null && !reviewing.equals(monitor.candidate)) dialog.dismiss();
+        checkPairing();
         gateway.setText("Current gateway   "+(monitor.gateway.isEmpty()?"Unavailable":monitor.gateway+"   •   "+monitor.transport));
         for(View v:new View[]{fixed,copy,save}) v.setVisibility(monitor.auto?View.GONE:View.VISIBLE);
         copy.setEnabled(!monitor.gateway.isEmpty());
@@ -203,7 +205,7 @@ final class Settings {
         background.setEnabled(monitor.background || !monitor.trusted.isEmpty());
         background.setText(monitor.background?"Stop background checks":"Start background checks");
     }
-    private void pair(){
+    void pair(){
         final String pin=monitor.candidate;
         if(pin.isEmpty())return;
         reviewing=pin;

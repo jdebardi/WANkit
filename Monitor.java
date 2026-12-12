@@ -32,7 +32,15 @@ final class Monitor implements Gateway.Listener {
     Radio radio;
     Wan wan;
     int preference(){return prefs.getInt("order."+trusted,0);}
-    Wan.View selection(){return wan==null?null:wan.select(radio,preference());}
+    String mapping(String id){return "map."+trusted+"."+id+".";}
+    Wan.View selection(){
+        if(wan==null)return null;
+        Wan.View raw=wan.select(radio,preference());
+        String id=wan.links.selected;
+        if(id.isEmpty()||trusted.isEmpty())return raw;
+        String key=mapping(id);
+        return Links.map(raw,prefs.getString(key+"type","Automatic"),prefs.getString(key+"name",""),radio);
+    }
     String results="",details="";
     private final Runnable retry=()->run(null,null,false);
     String user(){return prefs.getString(api.key()+"user","root");}
@@ -104,6 +112,10 @@ final class Monitor implements Gateway.Listener {
     }
     void forget(){
         reset();
+        String prefix="map."+trusted+".";
+        SharedPreferences.Editor cleanup=prefs.edit();
+        for(String k:prefs.getAll().keySet())if(k.startsWith(prefix))cleanup.remove(k);
+        cleanup.apply();
         trusted="";
         paused=false;
         String key=api.key();

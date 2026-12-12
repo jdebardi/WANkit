@@ -53,7 +53,8 @@ final class Wan {
                     if(state==0)up.add(id);
                     else if(state!=1)unknown=true;
                     if(o.optBoolean("active",false)||o.optInt("active",0)==1)active.add(id);
-                    if(!id.matches("wan|wwan|secondwan|tethering|modem(_[0-9]+)?"))unknown=true;
+                    links.add(id,state==0?1:state==1?0:-1);
+                    if(!links.state.containsKey(id))unknown=true;
                 }
             }
             Iterator<String> it=o.keys();
@@ -63,6 +64,7 @@ final class Wan {
             }
         }
     }
+    final Links links=new Links();
     OpenRoutes routes;
     boolean disabled;
     void prepareRoutes(){
@@ -78,6 +80,15 @@ final class Wan {
         return line.toString();
     }
     View select(Radio radio,int choice){
+        links.selected="";
+        links.mode=disabled?"Disabled":balanced?"Load balance":failover?"Failover":"IPv4";
+        links.rank.putAll(metrics);
+        for(String key:metrics.keySet())if(!links.state.containsKey(key)&&key.matches("wan|wwan|tethering|secondwan|modem_[0-9]+"))links.add(key,-1);
+        View result=resolve(radio,choice);
+        if(!seen&&routes!=null)routes.inventory(links,result.frame);
+        return result;
+    }
+    private View resolve(Radio radio,int choice){
         if(disabled)return routes==null?new View(6,"Multi-WAN disabled"):routes.select(radio);
         if(!seen&&routes!=null)return routes.select(radio,failover,balanced,metrics);
         if(!seen||unknown||remaining<0)return new View(6,"IPv4 WAN status incomplete");
@@ -102,6 +113,7 @@ final class Wan {
             reason="inferred from your priority";
         }
         if(id==null)return new View(540,"Multiple IPv4 links up • priority unknown");
+        links.selected=id;
         String suffix=" • "+reason;
         if(id.equals("wwan")){
             return wifi(signal,suffix);
@@ -109,7 +121,7 @@ final class Wan {
         if(id.equals("wan")||id.equals("secondwan"))
             return new View(id.equals("wan")?539:541,"Ethernet "+(id.equals("wan")?"1":"2")+suffix);
         if(id.startsWith("modem"))return new View(radio==null?new Radio().frame():radio.frame(),"Cellular"+suffix);
-        return new View(6,"Tethering"+suffix);
+        return new View(6,(id.equals("tethering")?"Tethering":"Unknown uplink type")+suffix);
     }
     static View wifi(int signal,String suffix){
             boolean known=signal<0&&signal>=-127;

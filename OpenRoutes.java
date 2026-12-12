@@ -40,6 +40,13 @@ final class OpenRoutes {
             }
         }
     }
+    void inventory(Links links,int frame){
+        for(String id:policy.keySet())links.add(member(id),1);
+        for(String id:defaults.keySet())links.add(member(id),1);
+        if(best==null||tied||frame==540)return;
+        String key=member(best.optString("interface",""));
+        if(links.state.containsKey(key))links.selected=key;
+    }
     String device(){
         if(best==null||tied)return "";
         String dev=best.optString("l3_device",best.optString("device",""));
