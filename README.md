@@ -4,7 +4,7 @@ WANkit is a lightweight WAN monitor for Android head units. It’s designed to s
 
 **First install** — WANkit uses the Android application ID `com.jdebardi.wankit` and a new signing certificate. Stop background checks in the previous app before installing. Pair the router again in WANkit. The two installations have independent settings.
 
-**Version 0.11** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
+**Version 0.12** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
 
 ### Live modem indicator
 
@@ -54,11 +54,11 @@ Park before testing. No router login is required. Select **Placement → Automat
 - The five samples are EE only, EE with SIM 1 and 5G, VF with SIM 2 and 4G, Ethernet 2 and Wi-Fi R. Each lasts four seconds after setup. Confirm visibility yourself. A successful call only proves SystemUI accepted it.
 - The selectable log reports the visible su binary path when available, attempted syntax, errors and active method. A denied root request is not a reason to disable Android security. Use notification mode if necessary.
 - The helper only sets or clears two app-specific slots. It neither replaces Android's Ethernet icon nor changes the system partition. Stop the test to clear the samples. Reboot if an abrupt interruption leaves an icon behind.
-- During background checks the live symbol follows the IPv4 selection. Inferences cannot establish the path taken by individual connections. Android still requires a foreground-service notification.
+- During background checks the live symbol follows the IPv4 selection. Inferences cannot establish the path taken by individual connections. Android still requires a foreground-service notification. After SystemUI acknowledges right-side placement, the service switches to a separate channel with a small dot. To hide it, open Right-side background notification settings and disable only Right-side background monitor. Leave Router connection and WANkit indicators enabled for fallback.
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.11.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.12.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 

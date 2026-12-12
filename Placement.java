@@ -19,7 +19,13 @@ final class Placement {
     final SharedPreferences prefs;
     int mode;
     String status="Ready to test",diagnostics="";
-    Runnable observer;
+    Runnable observer,placementChanged;
+    boolean right;
+    private void rightSide(boolean value){
+        if(right==value)return;
+        right=value;
+        if(placementChanged!=null)placementChanged.run();
+    }
     private Bridge bridge;
     private boolean fallback,testing;
     private int live,stage;
@@ -84,7 +90,7 @@ final class Placement {
             if(reset||frame==0)disconnect();
             if(token!=version)return;
             if(frame==0){
-                ui.post(()->{if(token==version){status="Idle • last result in log";update();}});
+                ui.post(()->{if(token==version){rightSide(false);status="Idle • last result in log";update();}});
                 return;
             }
             if(bridge!=null){
@@ -125,6 +131,7 @@ final class Placement {
                         notification(72,Frames.spn[frame],frame>=9?"Modem operator":"Test operator");
                     }else log(token,"Notifications blocked. Enable notification permission.");
                 }else cancel();
+                rightSide(!method.equals("Notifications"));
                 status=method+" • "+Frames.titles[frame];
                 if(testing){
                     diagnostics+=status+"\n";

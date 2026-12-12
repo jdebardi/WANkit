@@ -108,6 +108,16 @@ final class Settings {
             }
             activity.startForegroundService(intent);
         });
+        button("Right-side background notification settings",v->{
+            Watch.createChannel(activity);
+            Intent settings=new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,activity.getPackageName())
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,Watch.BACKGROUND);
+            try{activity.startActivity(settings);}
+            catch(android.content.ActivityNotFoundException e){
+                Toast.makeText(activity,"Open WANkit notification settings in Android Settings.",Toast.LENGTH_LONG).show();
+            }
+        });
         forget=button("Forget router",v->new AlertDialog.Builder(activity)
             .setMessage("Forget this endpoint only and stop background checks?")
             .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{

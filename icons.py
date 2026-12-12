@@ -40,3 +40,4 @@ vector('multi',[('M1 5H15V1L23 7L15 13V9H1Z M23 15H9V11L1 17L9 23V19H23Z',1)])
 for level in range(5):
     paths=['M8 20Q11 18 14 20L11 24Z','M5 16Q11 12 17 16L15 19Q11 16 7 19Z','M2 12Q8 8 14 10V13Q9 11 4 15Z','M0 8Q6 4 14 5V8Q7 7 2 11Z']
     vector('wr'+str(level),[('M16 1H23V8H21L24 12H21L18 8V12H16Z M18 3V6H21V3Z',1)]+[(p,1 if i<level else .28) for i,p in enumerate(paths)])
+vector('monitor_dot',[('M9 9H15V15H9Z',1)])

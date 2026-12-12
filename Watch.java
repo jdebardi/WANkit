@@ -5,6 +5,13 @@ import android.content.*;
 import android.os.IBinder;
 
 public class Watch extends Service {
+    static final String BACKGROUND="right_monitor";
+    static void createChannel(Context context){
+        NotificationChannel channel=new NotificationChannel(BACKGROUND,"Right-side background monitor",NotificationManager.IMPORTANCE_LOW);
+        channel.setShowBadge(false);
+        channel.setDescription("Background service while WAN icons are on the right. Independent of notification fallback.");
+        context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+    }
     private Monitor monitor;
     private final Runnable update=this::show;
     private NotificationManager notifications;
@@ -14,6 +21,8 @@ public class Watch extends Service {
         notifications=getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel("watch","Router connection",2));
         notifications.createNotificationChannel(new NotificationChannel("review","Review unfamiliar router",3));
+        createChannel(this);
+        Placement.get(this).placementChanged=update;
         monitor=Monitor.get(this);
         monitor.background=true;
         show();
@@ -38,7 +47,10 @@ public class Watch extends Service {
         Radio radio=monitor.radio;
         Wan.View selected=monitor.selection();
         if(selected!=null)frame=selected.frame;
-        startForeground(11,new Notification.Builder(this,"watch").setSmallIcon(Frames.signal[frame])
+        Placement placement=Placement.get(this);
+        boolean right=placement.right;
+        startForeground(right?13:11,new Notification.Builder(this,right?BACKGROUND:"watch")
+            .setSmallIcon(right?R.drawable.monitor_dot:Frames.signal[frame])
             .setContentTitle(selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(radio!=null&&frame==radio.frame()?radio.label():monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
         Placement.get(this).live(frame);
@@ -47,6 +59,7 @@ public class Watch extends Service {
     public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
     public IBinder onBind(Intent intent){return null;}
     public void onDestroy(){
+        Placement.get(this).placementChanged=null;
         Placement.get(this).live(0);
         monitor.detach(update);
         monitor.background=false;
