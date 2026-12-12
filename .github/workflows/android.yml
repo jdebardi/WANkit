@@ -1,0 +1,126 @@
+name: WANkit Android
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare Android tooling and verified JSON test dependency
+        shell: bash
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20231013/json-20231013.jar -o "$RUNNER_TEMP/json.jar"
+          echo "0f18192df289114e17aa1a0d0a7f8372cc9f5c7e4f7e39adcf8906fe714fa7d3  $RUNNER_TEMP/json.jar" | sha256sum -c -
+      - name: Run all checks and assemble
+        run: |
+          JSON_JAR="$RUNNER_TEMP/json.jar" bash build.sh
+          mkdir artifacts
+          cp ../outputs/WANkit-debug.apk artifacts/
+          cp out/aligned.apk artifacts/unsigned.apk
+      - name: Debug APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: WANkit-debug
+          path: artifacts/WANkit-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stage unsigned APK for release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unsigned
+          path: artifacts/unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  preflight:
+    name: Check protected version tag
+    needs: build
+    if: github.repository == 'jdebardi/WANkit' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a release tag at the main branch tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+
+  sign:
+    name: Approve and sign
+    needs: preflight
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unsigned
+          path: staging
+      - name: Check package and version
+        run: |
+          sdkmanager "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging staging/unsigned.apk > "$RUNNER_TEMP/package.txt"
+          head -1 "$RUNNER_TEMP/package.txt" | grep -F "package: name='com.jdebardi.wankit' " | grep -F "versionName='${GITHUB_REF_NAME#v}' "
+      - name: Sign with the WANkit release certificate
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/wankit.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          unset KEY_B64
+          mkdir signed
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          output="signed/WANkit-$GITHUB_REF_NAME.apk"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$output" staging/unsigned.apk
+          unset KEY_PASSWORD
+          "$signer" verify --print-certs "$output" | grep -Fx 'Signer #1 certificate SHA-256 digest: 7262b598c7f5b610907bac950fa53fc4f37263fd78efc7b83556e926358af632'
+          cd signed
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: signed
+          path: signed/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: signed
+          path: signed
+      - name: Verify and publish
+        working-directory: signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" "WANkit-$GITHUB_REF_NAME.apk" SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
