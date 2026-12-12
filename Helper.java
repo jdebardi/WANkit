@@ -24,7 +24,26 @@ public final class Helper {
         if(resource==0)remove.invoke(bar,slot);
         else set.invoke(bar,slot,"com.jdebardi.wankit",resource,0,label);
     }
+    private volatile long last;
+    private int previous;
+    private synchronized void apply(int i)throws Exception{
+        if(i==0||previous==0||Frames.family(previous)!=Frames.family(i)){
+            remove.invoke(bar,SPN);
+            remove.invoke(bar,SIGNAL);
+        }
+        previous=i;
+        last=android.os.SystemClock.elapsedRealtime();
+        if(i!=0){
+            icon(SIGNAL,Frames.signal[i],Frames.titles[i]);
+            icon(SPN,Frames.spn[i],Frames.titles[i]);
+        }
+    }
+    private synchronized void expire(){
+        if(previous!=0&&android.os.SystemClock.elapsedRealtime()-last>55000)clear();
+    }
     private synchronized void clear(){
+        if(previous==0)return;
+        previous=0;
         for(String slot:new String[]{SPN,SIGNAL})try{remove.invoke(bar,slot);}catch(Exception ignored){}
     }
     private void serve(InputStream in,OutputStream out)throws Exception{
@@ -34,8 +53,7 @@ public final class Helper {
                 if(hi<65||hi>91||lo<65||lo>90)break;
                 int i=(hi-65)*26+lo-65;
                 if(!Frames.valid(i))break;
-                icon(SIGNAL,Frames.signal[i],Frames.titles[i]);
-                icon(SPN,Frames.spn[i],Frames.titles[i]);
+                apply(i);
                 out.write(hi);out.write(lo);out.flush();
             }
         }finally{clear();}
@@ -43,6 +61,13 @@ public final class Helper {
     public static void main(String[] args)throws Exception{
         if(android.os.Process.myUid()!=0)throw new SecurityException("Root unavailable");
         Helper h=new Helper();
+        Thread expiry=new Thread(()->{
+            while(true){
+                try{Thread.sleep(5000);}catch(InterruptedException e){return;}
+                h.expire();
+            }
+        });
+        expiry.setDaemon(true);expiry.start();
         Runtime.getRuntime().addShutdownHook(new Thread(h::clear));
         if(args.length==0){h.serve(System.in,System.out);return;}
         int uid=Integer.parseInt(args[0]);

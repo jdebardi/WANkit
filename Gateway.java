@@ -6,11 +6,13 @@ import java.net.Inet4Address;
 
 final class Gateway extends ConnectivityManager.NetworkCallback {
     private final ConnectivityManager manager;
-    interface Listener { void route(Network n,String gateway,String transport); }
+    interface Listener { void route(); }
     private final Listener listener;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean started;
     final java.util.Map<String,String> local=new java.util.LinkedHashMap<>();
+    final java.util.Map<String,Network> networks=new java.util.LinkedHashMap<>();
+    final java.util.Map<String,RouterPath.Link> paths=new java.util.LinkedHashMap<>();
     String primary="",chosen="";
     private String topology="";
     int revision;
@@ -37,7 +39,7 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     }
 
     void stop() {
-        started = false;
+        started = false;topology="";
         manager.unregisterNetworkCallback(this);
         manager.unregisterNetworkCallback(defaultChanges);
     }
@@ -58,11 +60,8 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
     private void refresh() {
         if (!started) return;
         Network active = manager.getActiveNetwork();
-        local.clear();primary=chosen="";
+        local.clear();networks.clear();paths.clear();primary="";
         StringBuilder identity=new StringBuilder();
-        int best = -1;
-        String result = "", transport="";
-        Network selected=null;
         for (Network n : manager.getAllNetworks()) {
             NetworkCapabilities c = manager.getNetworkCapabilities(n);
             LinkProperties p = manager.getLinkProperties(n);
@@ -74,8 +73,6 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
             if(n.equals(active))primary=id;
             local.put(id,wired?"Ethernet":"Wi-Fi");
             identity.append(id).append("/").append(n).append(";");
-            int rank = n.equals(active) ? 2 : wired ? 1 : 0;
-            if(rank<=best) continue;
             String next="";
             for(RouteInfo r:p.getRoutes()) {
                 if(r.isDefaultRoute() && r.hasGateway() && r.getGateway() instanceof Inet4Address){
@@ -83,16 +80,17 @@ final class Gateway extends ConnectivityManager.NetworkCallback {
                     break;
                 }
             }
-            if(n.equals(active)||!next.isEmpty() || selected==null) {
-                chosen=id;
-                selected=n;
-                best=n.equals(active)?2:next.isEmpty()?-1:rank;
-                result=next;
-                transport=wired?"Ethernet":"Wi-Fi";
-            }
+            RouterPath.Link path=new RouterPath.Link(id,next,wired);
+            for(LinkAddress addr:p.getLinkAddresses())if(addr.getAddress() instanceof Inet4Address)
+                path.prefixes.add(addr.getAddress().getHostAddress()+"/"+addr.getPrefixLength());
+            for(RouteInfo route:p.getRoutes())if(!route.isDefaultRoute()&&route.getDestination().getAddress() instanceof Inet4Address)
+                path.prefixes.add(route.getDestination().getAddress().getHostAddress()+"/"+route.getDestination().getPrefixLength());
+            paths.put(id,path);
+            networks.put(id,n);
+            identity.append(next).append(path.prefixes).append(wired);
         }
-        String signature=identity.toString()+"|"+primary+"|"+chosen;
+        String signature=identity.toString()+"|"+primary;
         if(!signature.equals(topology)){revision++;topology=signature;}
-        listener.route(selected,result,transport);
+        listener.route();
     }
 }

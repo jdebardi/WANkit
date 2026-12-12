@@ -204,15 +204,15 @@ final class Settings {
         target.setText("Router   "+(monitor.ip.isEmpty()?"No address":monitor.ip));
         order.setEnabled(!monitor.trusted.isEmpty());
         order.setText("Failover fallback • "+Wan.choices[monitor.preference()]);
-        Wan.View selected=monitor.selection();
+        Wan.View selected=monitor.routerSelection();
         status.setText(monitor.status+(monitor.radio==null?"":"\nModem • "+monitor.radio.label())+(selected==null?"":"\nIPv4 • "+selected.label));
         provider.setText("API provider   •   "+Api.labels()[monitor.mode]);
         test.setText(monitor.mode==0?"Test both APIs":"Test connection");
-        report.setText((monitor.results+"\n"+monitor.details).trim());
+        report.setText(((monitor.direct?"USB default • "+monitor.usbReading+"\n":"")+monitor.results+"\n"+monitor.details).trim());
         report.setVisibility(report.length()==0?View.GONE:View.VISIBLE);
         identity.setText(monitor.api.label()+"   •   ");
         identity.append(monitor.trusted.isEmpty()?"No saved router":"Saved SHA-256   "+monitor.trusted.substring(0,16)+"…");
-        test.setEnabled(!monitor.direct&&!monitor.identifying&&!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
+        test.setEnabled(!monitor.identifying&&!monitor.busy && !monitor.ip.isEmpty() && !monitor.transport.isEmpty());
         review.setVisibility(monitor.candidate.isEmpty()?View.GONE:View.VISIBLE);
         forget.setEnabled(!monitor.busy);
         forget.setVisibility(monitor.trusted.isEmpty()?View.GONE:View.VISIBLE);

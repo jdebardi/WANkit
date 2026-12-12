@@ -6,26 +6,34 @@ WANkit is a lightweight WAN monitor for Android head units. It’s designed to s
 
 ## Dashboard and setup
 
-Install v0.20 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
+Install v0.21 over the existing signed WANkit app. Paired routers reconnect automatically. On a new install, choose **Set up a router** or **Explore a Spitz AX demo**. The demo cycles through four sample links without publishing sample readings to Android. Real monitoring can continue while the demo is open.
 
 1. Choose the default gateway or save a fixed IP. Check the API, confirm the router fingerprint and sign in.
 2. Review detected interfaces. Tap a row to name it, override the type, hide it or reset the mapping. Mappings are local to the trusted certificate. Priorities remain router-controlled. A hidden preferred link keeps a generic indicator rather than promoting a backup.
 3. Choose icon placement, operator visibility, SIM number and an A–Z Wi-Fi marker. The preview uses examples. These settings apply across routers, including when edited from demo mode.
-4. **Foreground only** means checks run while WANkit is open. Start background checks to switch to **Background active** and keep the indicators updated after leaving the app. Use **Settings → Diagnostics** to reach the original test screen, including USB diagnostics, router pairing and the fixed 20-second icon test. That test uses its original sample icons.
+4. **Foreground only** means checks run while WANkit is open. Start background checks to switch to **Background active** and keep the indicators updated after leaving the app. Use **Settings → Diagnostics** to reach the original test screen, including USB diagnostics, router pairing and the fixed 24-second icon test. That test uses its original sample icons.
 
 Wi-Fi, cellular and Ethernet 1/2 have dedicated symbols. USB tethering, satellite, VPN and other types use a generic symbol. A type override cannot supply missing signal data. Generic OpenWrt discovery uses available default routes and recognised failover members. Interfaces absent from both sources may be missing from the inventory.
 
-**Version 0.20** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
+**Version 0.21** tests connections to GL.iNet and OpenWrt routers and scans USB interfaces for Quectel modems such as the EG25-G. The status bar tests use simulated data. Background checks track IPv4 link health. WANkit uses the sole healthy link, an explicit active interface or an inferred failover winner from distinct lowest metrics. Multiple links without a clear winner display paired arrows. For Wi-Fi plus modem only, set Failover fallback to match your router if automatic selection is inconclusive. This local preference never changes router settings. Leave Automatic selected for load balancing. The USB scan remains passive.
 
 ### Live modem indicator
 
-Select GL.iNet 443 /rpc, sign in and start background checks. Use Automatic placement for native su. The app refreshes the authenticated modem reading every 10 seconds during background checks. SIM number and technology require recognisable fields. The five-bar estimate uses RSRP thresholds of −85, −95, −105 and −115 dBm. A tower means both signal and technology are unavailable. A question mark below a known technology means no recognised signal reading. C means unknown cellular technology. Known EE, Vodafone, Three and O2 names can use separate operator icons. Unrecognised operators have no second icon. Missing or multiple modem entries fall back to API status. The 20-second test overrides the live indicator temporarily.
+Select GL.iNet 443 /rpc, sign in and start background checks. Use Automatic placement for native su. The app refreshes the authenticated modem reading every 10 seconds during background checks. SIM number and technology require recognisable fields. The five-bar estimate uses RSRP thresholds of −85, −95, −105 and −115 dBm. A tower means both signal and technology are unavailable. A question mark below a known technology means no recognised signal reading. C means unknown cellular technology. Known EE, Vodafone, Three and O2 names can use separate operator icons. Unrecognised operators have no second icon. Missing or multiple modem entries fall back to API status. The 24-second test overrides the live indicator temporarily.
 
 ## Network tree and direct modem
 
 The dashboard uses Android's local network list and highlights the default for WANkit. Remaining connections are unranked. A connected router's reported interfaces appear below it in ascending priority order. Equal or missing priorities do not establish an order. Only demo mode supplies sample links. Router children are cleared when no current router inventory is available.
 
 Enable **Settings → USB modem** on a trusted rooted device to inspect Ethernet adapters and monitor a direct Quectel 2c7c:0125 modem. When Android's default interface maps to that USB device, the indicator uses M in place of the router SIM number. The reading comes from the serial query and is separate from the router. Bars are an estimate from CSQ in five bands. A dash indicates unavailable signal. USB operator identification is not included. A VPN may hide the default. WANkit does not set local priorities.
+
+## Refreshing icons
+
+In Diagnostics the 24-second placement test starts with a synthetic 2G M and two bars. The expected live icon is shown separately. Start background checks to publish live readings. Clear and refresh WANkit icons removes both WANkit slots via the helper and reapplies the current reading if monitoring is running. The helper also expires stale icons after about one minute without a heartbeat.
+
+## Router interface
+
+In Settings → Router setup → Router interface, Automatic prefers an exact gateway match for a fixed IPv4 target, then the most specific matching network prefix. In gateway mode it uses an eligible local gateway. Detected Quectel adapters are excluded when USB monitoring identifies them. You can select a specific Android interface to keep router API requests on that network. An unavailable selection waits and never falls back to another adapter. Review the selection if Android renames adapters. Router access uses Android network-bound HTTPS and is independent of USB default monitoring. No system routes are modified.
 
 ## Local Ethernet
 
@@ -43,7 +51,7 @@ If interface 2 cannot be claimed, the optional **Test Quectel serial port via ro
 
 ## GL.iNet and OpenWrt connection tests
 
-Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app checks the local connection and tests authenticated access. The 20-second icon test uses simulations. Router compatibility and system icon placement need hardware testing.
+Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app checks the local connection and tests authenticated access. The 24-second icon test uses simulations. Router compatibility and system icon placement need hardware testing.
 
 ### Set up while parked
 
@@ -74,7 +82,7 @@ Targets Android 12–14 and the Spitz AX GL-X3000 with GL.iNet 4.8.5. The app ch
 
 ### Root diagnostics and icon placement
 
-Park before testing. No router login is required. Select **Placement → Automatic** and start the 20-second icon test. Notifications are the initial default so opening the APK never silently requests root. The selection persists. Automatic tries native su, an existing ADB helper, then notifications. Native su and ADB modes only try the chosen privileged method before falling back to notifications.
+Park before testing. No router login is required. Select **Placement → Automatic** and start the 24-second icon test. Notifications are the initial default so opening the APK never silently requests root. The selection persists. Automatic tries native su, an existing ADB helper, then notifications. Native su and ADB modes only try the chosen privileged method before falling back to notifications.
 
 - The five samples are EE only, EE with SIM 1 and 5G, VF with SIM 2 and 4G, Ethernet 2 and Wi-Fi R. Each lasts four seconds after setup. Confirm visibility yourself. A successful call only proves SystemUI accepted it.
 - The selectable log reports the visible su binary path when available, attempted syntax, errors and active method. A denied root request is not a reason to disable Android security. Use notification mode if necessary.
@@ -83,7 +91,7 @@ Park before testing. No router login is required. Select **Placement → Automat
 
 ### Optional ADB helper
 
-On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.20.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
+On a trusted Mac, connect only the intended authorised device. Run the generated WANkit-ADB-v0.21.sh with bash only if the device supports adb root. This restarts ADB with elevated privileges if required and checks the installed APK hash before launching. Keep Terminal open and select ADB helper in the app. Stop the test and background checks before pressing Ctrl+C. The script attempts to restore ADB privileges on exit. If interrupted, check with adb shell id and use adb unroot as needed. Do not leave elevated ADB unattended.
 
 The ADB helper runs for the terminal session only. Both ends check peer UIDs. Device SELinux policy may block local sockets. The native helper instead uses a pipe. Neither accepts arbitrary commands. The app transmits only predefined icon indices.
 

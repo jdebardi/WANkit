@@ -19,6 +19,9 @@ public class FrameChecks {
         }
         for(char c='A';c<='Z';c++)for(int f=534;f<=538;f++)
             if(!Frames.valid(Frames.style(f,true,true,String.valueOf(c))))throw new AssertionError();
+        int usb=Direct.frame("driver=option • port=ttyUSB2 • AT OK • 2G • CSQ 12/31");
+        if(Frames.signal[usb]!=UsbIcons.ids[9]||!Frames.titles[usb].contains("2G • 2/5 bars")
+            ||Frames.family(usb)==Frames.family(Frames.style(537,true,true,"H")))throw new AssertionError();
         System.out.println("Icon mapping and command bounds passed");
     }
 }

@@ -29,6 +29,7 @@ final class Placement {
     private Bridge bridge;
     private boolean fallback,testing;
     private int live,stage;
+    private static final int[] SAMPLES={Direct.BASE+9,1,2,3,4,5};
     private volatile int version;
     private final Runnable heartbeat=()->show(false);
     private final Runnable advance=this::advance;
@@ -45,11 +46,11 @@ final class Placement {
         testing=false;ui.removeCallbacks(advance);show(true);
     }
     void test(){
-        ui.removeCallbacks(advance);testing=true;stage=1;diagnostics="";
+        ui.removeCallbacks(advance);testing=true;stage=0;diagnostics="";
         show(true);
     }
     private void advance(){
-        if(++stage>5){stopTest();return;}
+        if(++stage>=SAMPLES.length){stopTest();return;}
         show(false);
     }
     void stopTest(){
@@ -78,12 +79,48 @@ final class Placement {
             .setOngoing(true).setTimeoutAfter(40000).setContentIntent(Watch.open(app)).build());
     }
     private void disconnect(){
-        if(bridge!=null)bridge.close();
+        if(bridge!=null){
+            try{bridge.display(0,false);}catch(Exception ignored){}
+            bridge.close();
+        }
         bridge=null;fallback=false;
+    }
+    void clearAndRefresh(){
+        ui.removeCallbacks(heartbeat);
+        ui.removeCallbacks(advance);
+        testing=false;cancel();
+        int token=++version;
+        status="Clearing WANkit icons…";update();
+        int wanted=mode;
+        worker.execute(()->{
+            if(token!=version)return;
+            boolean cleared=false;
+            if(bridge!=null){
+                try{bridge.display(0,false);cleared=true;}catch(Exception ignored){}
+                bridge.close();bridge=null;
+            }
+            fallback=false;
+            if(!cleared){
+                int su=prefs.getInt("workingSu",1);
+                for(int method:wanted==2?new int[]{2}:new int[]{su,2}){
+                    if(token!=version)return;
+                    try(Bridge cleanup=new Bridge()){
+                        cleanup.open(method,app.getPackageCodePath());
+                        cleanup.display(0,true);cleared=true;break;
+                    }catch(Exception ignored){}
+                }
+            }
+            String result=cleared?"WANkit icon removal acknowledged.":"Could not clear icons. Check native su or ADB helper.";
+            ui.post(()->{
+                if(token!=version)return;
+                rightSide(false);status=result;diagnostics=result+"\n";update();
+                if(live!=0)show(false);
+            });
+        });
     }
     private void show(boolean reset){
         ui.removeCallbacks(heartbeat);
-        final int token=++version, frame=testing?stage:live, wanted=mode;
+        final int token=++version, frame=testing?SAMPLES[stage]:live, wanted=mode;
         if(frame==0 || reset)cancel();
         if(frame!=0){status="Checking placement…";update();}
         worker.execute(()->{
@@ -95,7 +132,7 @@ final class Placement {
             }
             if(bridge!=null){
                 try{bridge.display(frame,false);}
-                catch(Exception e){log(token,bridge.error(e));disconnect();fallback=true;}
+                catch(Exception e){log(token,bridge.error(e));disconnect();}
             }
             if(bridge==null&&!fallback&&wanted!=3){
                 if(wanted<2)log(token,Bridge.implementation());
@@ -127,7 +164,7 @@ final class Placement {
                 if(token!=version)return;
                 if(method.equals("Notifications")){
                     if(n.areNotificationsEnabled() && n.getNotificationChannel("placement").getImportance()!=0){
-                        if(frame>=6)n.cancel(71);else notification(71,Frames.signal[frame],Frames.titles[frame]);
+                        if(!testing)n.cancel(71);else notification(71,Frames.signal[frame],Frames.titles[frame]);
                         notification(72,Frames.spn[frame],frame>=9?"Modem operator":"Test operator");
                     }else log(token,"Notifications blocked. Enable notification permission.");
                 }else cancel();

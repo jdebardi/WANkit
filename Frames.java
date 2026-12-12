@@ -24,7 +24,8 @@ final class Frames {
             signal[i]=Markers.ids[i-542];
         }
         for(int i=Direct.BASE;i<Direct.END;i++){
-            titles[i]="USB modem • M";
+            int row=(i-Direct.BASE)/7,level=(i-Direct.BASE)%7;
+            titles[i]="USB modem • M • "+(row==0?"Network unknown":(row+1)+"G")+" • "+(level==6?"Signal unknown":level+"/5 bars");
             signal[i]=UsbIcons.ids[i-Direct.BASE];
         }
         int[] operators={0,R.drawable.operator1,R.drawable.operator2,R.drawable.op_o2,R.drawable.op_three};
@@ -33,6 +34,12 @@ final class Frames {
             signal[i]=RadioIds.ids[(i-9)/5];
             spn[i]=operators[(i-9)%5];
         }
+    }
+    static int family(int i){
+        if(i>=Direct.BASE)return 1;
+        if(i>=9&&i<534)return 2;
+        if(i>=542||i>=534&&i<=538)return 3;
+        return 10+i;
     }
     static int style(int frame,boolean spnOn,boolean simOn,String marker){
         if(frame>=9&&frame<534){

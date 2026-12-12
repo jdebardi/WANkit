@@ -123,7 +123,8 @@ public class Main extends Activity {
     String setting(String id,String prop,String fallback){return m.prefs.getString(key(id)+prop,fallback);}
     String kind(String id){
         String type=setting(id,"type","Automatic");
-        return type.equals("Automatic")?links.type(id,selected==null?0:selected.frame):type;
+        Wan.View router=demo?selected:m.routerSelection();
+        return type.equals("Automatic")?links.type(id,router==null?0:router.frame):type;
     }
     String title(String id){
         String name=setting(id,"name","");
@@ -192,7 +193,7 @@ public class Main extends Activity {
         space(grid,18);LinearLayout right=card(grid);if(wide)flex(right);
         eyebrow(right,demo?"EXAMPLE NETWORK":"NETWORK TREE");
         space(right,14);tree(right);space(right,12);
-        if(usb){action(right,"USB settings",false,()->go(SETTINGS));return;}
+        if(usb&&links.state.isEmpty()){action(right,"Set up router",false,()->go(CONNECT));return;}
         if(links.state.isEmpty()){action(right,"Set up router",false,()->go(CONNECT));return;}
         boolean review=false;
         for(String key:links.order())if(kind(key).equals("Other")&&setting(key,"type","Automatic").equals("Automatic"))review=true;
@@ -302,7 +303,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v0.20",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v0.21",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){
@@ -327,13 +328,25 @@ public class Main extends Activity {
         if(page==CONNECT){
             text(body,"Use a trusted network while parked. WANkit only reads your router’s settings.",16,MUTED);
             space(body,16);LinearLayout box=card(body);
+            String path=m.watcher.chosen;
+            String via=m.preferred().isEmpty()?"Automatic":m.preferred();
+            String internet=m.watcher.primary.isEmpty()?"Unavailable":m.watcher.primary;
+            row(box,"Router interface","Internet default • "+internet,
+                path.isEmpty()?via:via.equals(path)?path:via+" · "+path,MINT,this::chooseAdapter);
             row(box,"Router address",m.auto?"Default gateway":"Fixed IPv4",m.ip.isEmpty()?"Waiting":m.ip,MINT,this::address);
             row(box,"API provider",Api.labels()[m.mode],"",MINT,()->dialogs().providers());
-            space(box,16);text(box,m.status,16,MUTED);space(box,14);
+            space(box,16);text(box,m.status+(m.direct?"\nInternet via USB modem • "+m.watcher.primary:""),16,MUTED);space(box,14);
+            if(m.direct){
+                int usbFrame=Direct.frame(m.usbReading);
+                LinearLayout live=panel(box,true);icon(live,Frames.signal[usbFrame]);
+                TextView label=text(live,Frames.titles[usbFrame]+"\n"+(m.background?"Background active":"Foreground only"),15,MINT);flex(label);
+                if(!m.background){space(box,10);action(box,"Start background checks",true,this::toggle);}
+                space(box,16);
+            }
             if(!m.candidate.isEmpty())action(box,"Verify router and sign in",true,()->dialogs().pair());
             else{
                 TextView test=action(box,m.busy?"Checking…":m.wan==null?"Test connection":"Check again",m.wan==null,m::test);
-                test.setEnabled(!m.busy&&!m.ip.isEmpty()&&!m.transport.isEmpty());
+                test.setEnabled(!m.identifying&&!m.busy&&!m.ip.isEmpty()&&!m.transport.isEmpty());
                 if(!test.isEnabled())test.setAlpha(.5f);
             }
             if(m.wan!=null){space(body,14);action(body,"Review interfaces   →",true,()->go(MAP));}
@@ -386,6 +399,20 @@ public class Main extends Activity {
         toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(toggle.isChecked()?MINT:MUTED));
         row.addView(toggle);tap(row,toggle::toggle);
         toggle.setOnCheckedChangeListener((v,on)->{m.prefs.edit().putBoolean(key,on).apply();m.publish();});
+    }
+    void chooseAdapter(){
+        java.util.List<String> ids=new java.util.ArrayList<>(),labels=new java.util.ArrayList<>();
+        ids.add("");labels.add("Automatic • match router address");
+        for(String id:m.watcher.local.keySet()){
+            if(Direct.modem(m.hardware,id))continue;
+            String gw=m.watcher.paths.get(id).gateway;
+            ids.add(id);
+            labels.add(id+" • "+m.watcher.local.get(id)+(gw.isEmpty()?" • no gateway":" • "+gw));
+        }
+        new AlertDialog.Builder(this).setTitle("Local interface for router API")
+            .setSingleChoiceItems(labels.toArray(new String[0]),ids.indexOf(m.preferred()),(dialog,i)->{
+                dialog.dismiss();m.prefer(ids.get(i));
+            }).setNegativeButton("Cancel",null).show();
     }
     void address(){
         EditText input=new EditText(this);input.setSingleLine();input.setHint("IPv4 address");

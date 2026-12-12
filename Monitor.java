@@ -37,22 +37,21 @@ final class Monitor implements Gateway.Listener {
     boolean enabled(){return prefs.getBoolean("usbLive",false);}
     void enableUsb(boolean on){prefs.edit().putBoolean("usbLive",on).apply();restart();}
     private int method(){return placementPrefs.getInt("workingSu",1);}
+    private volatile int usbEpoch;
     private final Runnable poll=this::pollUsb;
     private void pollUsb(){
         if(!direct||listeners.isEmpty())return;
-        int token=generation;
+        int epoch=usbEpoch;
         String id=watcher.primary;
         worker.execute(()->{
-            if(token!=generation)return;
+            if(epoch!=usbEpoch)return;
             String sample=watcher.stillDefault(id)?Port.run(method()):"";
             ui.post(()->{
-                if(token!=generation||!direct)return;
-                if(!watcher.stillDefault(id)){restart();return;}
+                if(epoch!=usbEpoch||!direct)return;
+                if(!watcher.stillDefault(id)){direct=false;usbReading="";publish();return;}
                 usbReading=sample;
-                status="USB modem • "+id;
-                details=sample;
                 publish();
-                if(token==generation&&!listeners.isEmpty())ui.postDelayed(poll,background?10000:30000);
+                if(epoch==usbEpoch&&!listeners.isEmpty())ui.postDelayed(poll,background?10000:30000);
             });
         });
     }
@@ -60,7 +59,10 @@ final class Monitor implements Gateway.Listener {
     int preference(){return prefs.getInt("order."+trusted,0);}
     String mapping(String id){return "map."+trusted+"."+id+".";}
     Wan.View selection(){
-        if(direct)return new Wan.View(Direct.frame(usbReading),"USB modem • "+usbReading);
+        Wan.View router=routerSelection();
+        return direct?new Wan.View(Direct.frame(usbReading),"USB modem • "+usbReading):router;
+    }
+    Wan.View routerSelection(){
         if(wan==null)return null;
         Wan.View raw=wan.select(radio,preference());
         String id=wan.links.selected;
@@ -111,7 +113,7 @@ final class Monitor implements Gateway.Listener {
     }
     void publish(){ for(Runnable r:new HashSet<>(listeners)) r.run(); }
     private void reset(){
-        generation++;
+        generation++;usbEpoch++;
         direct=identifying=false;hardware=usbReading="";
         ui.removeCallbacks(poll);
         radio=null;wan=null;results=details="";
@@ -120,10 +122,14 @@ final class Monitor implements Gateway.Listener {
         candidate="";
         session=null;
     }
-    public void route(Network n,String gw,String link) {
-        String next=Address.target(auto,fixed,gw);
-        if(revision==watcher.revision && Objects.equals(n,network) && gateway.equals(gw) && next.equals(ip) && link.equals(transport)) return;
-        revision=watcher.revision;network=n; gateway=gw; transport=link; ip=next;
+    String preferred(){return prefs.getString("routerAdapter","");}
+    void prefer(String id){
+        prefs.edit().putString("routerAdapter",id).apply();
+        restart();
+    }
+    public void route(){
+        if(revision==watcher.revision)return;
+        revision=watcher.revision;
         restart();
     }
     void configure(boolean dynamic,String manual) {
@@ -135,6 +141,8 @@ final class Monitor implements Gateway.Listener {
     }
     private void restart() {
         reset();
+        network=null;gateway=transport=watcher.chosen="";
+        ip=Address.target(auto,fixed,"");
         if(enabled()&&watcher.local.containsValue("Ethernet")&&!listeners.isEmpty()){
             int token=generation;
             identifying=true;status="Identifying Ethernet interfaces…";publish();
@@ -143,13 +151,11 @@ final class Monitor implements Gateway.Listener {
                 ui.post(()->{
                     if(token!=generation)return;
                     identifying=false;hardware=info;
-                    String id=watcher.chosen;
-                    if(Direct.modem(info,id)){
-                        if(!id.equals(watcher.primary)||!watcher.stillDefault(id)){
-                            status="USB modem is not the default network.";publish();return;
-                        }
-                        direct=true;usbReading="Reading signal…";status="USB modem • "+id;publish();pollUsb();
-                    }else startRouter();
+                    String id=watcher.primary;
+                    if(Direct.modem(info,id)&&watcher.stillDefault(id)){
+                        direct=true;usbReading="Reading signal…";pollUsb();
+                    }
+                    startRouter();
                 });
             });
             return;
@@ -157,7 +163,15 @@ final class Monitor implements Gateway.Listener {
         startRouter();
     }
     private void startRouter(){
-        if(network==null || ip.isEmpty()) status="Waiting for a local network and router address.";
+        String id=RouterPath.choose(watcher.paths.values(),auto?"":fixed,preferred(),watcher.primary,hardware);
+        watcher.chosen=id;
+        network=watcher.networks.get(id);
+        gateway=id.isEmpty()?"":watcher.paths.get(id).gateway;
+        ip=Address.target(auto,fixed,gateway);
+        transport=id.isEmpty()?"":watcher.local.get(id)+" • "+id;
+        if(network==null)status=!preferred().isEmpty()?"Router interface "+preferred()+" is unavailable or belongs to the modem.":
+            "No clear router path. Select a local interface in Router setup.";
+        else if(ip.isEmpty())status="No gateway on "+id+". Enter a fixed router address.";
         else if(trusted.isEmpty() || paused) status="Tap Test connection to check HTTPS and the router API.";
         else {status="Checking router…";ui.postDelayed(retry,500);}
         publish();
@@ -173,8 +187,7 @@ final class Monitor implements Gateway.Listener {
         String key=api.key();
         prefs.edit().remove(key+"pin").remove(key+"secret").remove(key+"user").apply();
         worker.execute(()->{try{Vault.clear(key);}catch(Exception ignored){}});
-        status="Removed sign-in for "+api.label();
-        publish();
+        restart();
     }
     void test(){paused=false;run(null,null,true);}
     void approve(String expected,String user,String password) {
@@ -189,7 +202,7 @@ final class Monitor implements Gateway.Listener {
         return "HTTPS unavailable";
     }
     private void run(String account,String password,boolean manual) {
-        if(identifying||direct||Direct.modem(hardware,watcher.chosen)||network==null || ip.isEmpty() || busy || listeners.isEmpty()) return;
+        if(identifying||Direct.modem(hardware,watcher.chosen)||network==null || ip.isEmpty() || busy || listeners.isEmpty()) return;
         ui.removeCallbacks(retry);
         busy=true;
         int token=++generation;
