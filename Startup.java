@@ -44,7 +44,17 @@ public final class Startup extends BroadcastReceiver {
     }
     private static final String CHECK="com.jdebardi.wankit.CHECK";
     static boolean root(Context c){return prefs(c).getBoolean("rootRecovery",false);}
-    static void root(Context c,boolean enabled){prefs(c).edit().putBoolean("rootRecovery",enabled).apply();}
+    static final String WAKE="com.jdebardi.wankit.WAKE",READY="com.jdebardi.wankit.READY";
+    static void listener(Context c){
+        Intent intent=new Intent(c,WakeListener.class);
+        if(!wanted(c)||!root(c)){c.stopService(intent);return;}
+        try{c.startService(intent);}
+        catch(IllegalStateException|SecurityException e){record(c,"Wake listener blocked");}
+    }
+    static void root(Context c,boolean enabled){
+        prefs(c).edit().putBoolean("rootRecovery",enabled).apply();
+        listener(c);
+    }
     private static PendingIntent check(Context c){
         return PendingIntent.getBroadcast(c,26,new Intent(c,Startup.class).setAction(CHECK),PendingIntent.FLAG_IMMUTABLE);
     }
@@ -60,7 +70,7 @@ public final class Startup extends BroadcastReceiver {
         }catch(SecurityException revoked){}
         a.set(AlarmManager.ELAPSED_REALTIME,at,pi);
     }
-    private void recover(Context c){
+    private void recover(Context c,boolean fromListener){
         if(!wanted(c))return;
         boolean awake=c.getSystemService(PowerManager.class).isInteractive();
         boolean unlocked=c.getSystemService(UserManager.class).isUserUnlocked();
@@ -68,7 +78,7 @@ public final class Startup extends BroadcastReceiver {
         if(!permission){record(c,"Allow notifications to resume");return;}
         boolean running=Monitor.get(c).background;
         if(!ResumePolicy.recover(wanted(c),unlocked,permission,awake,running)){arm(c);return;}
-        if(launch(c,"Wake recovery")||!root(c))return;
+        if(launch(c,fromListener?"Listener recovery":"Wake recovery")||!root(c))return;
         PendingResult result=goAsync();
         int method=c.getSharedPreferences("placement",0).getInt("workingSu",1);
         int user=android.os.Process.myUid()/100000;
@@ -89,6 +99,7 @@ public final class Startup extends BroadcastReceiver {
     static void stop(Context c){
         prefs(c).edit().putBoolean("monitor",false).apply();
         c.getSystemService(AlarmManager.class).cancel(check(c));
+        listener(c);
         record(c,"Monitoring stopped");
         c.stopService(new Intent(c,Watch.class));
     }
@@ -111,7 +122,14 @@ public final class Startup extends BroadcastReceiver {
         }
     }
     @Override public void onReceive(Context context,Intent intent){
-        if(CHECK.equals(intent.getAction())){recover(context);return;}
+        String action=intent.getAction();
+        if(READY.equals(action)||WAKE.equals(action)){
+            if(!wanted(context)||!root(context)){listener(context);return;}
+            if(READY.equals(action)){record(context,"Wake listener ready");return;}
+            record(context,"Wake listener triggered");
+            recover(context,true);return;
+        }
+        if(CHECK.equals(action)){recover(context,false);return;}
         if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()))restore(context,"Boot");
         else if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))restore(context,"App update");
     }

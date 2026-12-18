@@ -328,10 +328,10 @@ public class Main extends Activity {
                         android.net.Uri.parse("package:"+getPackageName())));}
                     catch(ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Alarm settings unavailable",Toast.LENGTH_LONG).show();}
                 });
-            row(startup,"Root wake recovery","Retry a blocked service start using native su.",Startup.root(this)?"On":"Off",MINT,()->{
+            row(startup,"Root wake recovery","Separate wake listener with native su fallback.",Startup.root(this)?"On":"Off",MINT,()->{
                 if(Startup.root(this)){Startup.root(this,false);render(false);return;}
                 new AlertDialog.Builder(this).setTitle("Allow root wake recovery?")
-                    .setMessage("When background checks are enabled and Android blocks a restart, WANkit can use root to restart its own monitor. Stop background checks to cancel recovery.")
+                    .setMessage("WANkit listens for wake in a separate process while monitoring. If Android blocks a normal restart it can use root to start its own monitor. Force stop ends both processes.")
                     .setPositiveButton("Enable",(d,i)->{Startup.root(this,true);render(false);})
                     .setNegativeButton("Cancel",null).show();
             });
@@ -348,7 +348,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v1.1",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v1.2",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){

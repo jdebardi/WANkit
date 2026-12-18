@@ -102,6 +102,7 @@ public class Watch extends Service {
     }
     public int onStartCommand(Intent i,int flags,int id){
         if(!Startup.wanted(this)){stopSelf(id);return START_NOT_STICKY;}
+        Startup.listener(this);
         Startup.record(this,i==null?"Service restored":i.getStringExtra("reason"));
         monitor.publish();
         return START_STICKY;
