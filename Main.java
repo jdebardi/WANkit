@@ -107,6 +107,10 @@ public class Main extends Activity {
         super.onStart();m.attach(update);
         if(!m.background&&Startup.wanted(this))Startup.restore(this,"App reopened");
     }
+    protected void onResume(){
+        super.onResume();
+        if(page==SETTINGS&&!demo)render(false);
+    }
     protected void onStop(){
         if(dialogs!=null)dialogs.dismissPairing();
         m.detach(update);super.onStop();
@@ -318,6 +322,19 @@ public class Main extends Activity {
                 else if(m.enabled()||!m.trusted.isEmpty())toggle();
                 else go(CONNECT);
             });
+            row(startup,"Wake recovery timing","Allow Alarms & reminders for faster recovery after a process kill.",
+                Startup.precise(this)?"Precise":"May be delayed",MINT,()->{
+                    try{startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        android.net.Uri.parse("package:"+getPackageName())));}
+                    catch(ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Alarm settings unavailable",Toast.LENGTH_LONG).show();}
+                });
+            row(startup,"Root wake recovery","Retry a blocked service start using native su.",Startup.root(this)?"On":"Off",MINT,()->{
+                if(Startup.root(this)){Startup.root(this,false);render(false);return;}
+                new AlertDialog.Builder(this).setTitle("Allow root wake recovery?")
+                    .setMessage("When background checks are enabled and Android blocks a restart, WANkit can use root to restart its own monitor. Stop background checks to cancel recovery.")
+                    .setPositiveButton("Enable",(d,i)->{Startup.root(this,true);render(false);})
+                    .setNegativeButton("Cancel",null).show();
+            });
             if(exitInfo==null)exitInfo=Startup.previousExit(this);
             text(startup,Startup.last(this),14,MUTED);
             space(startup,10);text(startup,exitInfo,14,MUTED);
@@ -331,7 +348,7 @@ public class Main extends Activity {
         LinearLayout tools=card(body);
         row(tools,"Diagnostics","Root tests, USB modem and router API details","",MINT,this::diagnostics);
         row(tools,demo?"Exit demo":"Explore demo","Simulate Wi-Fi, cellular and Ethernet","",BLUE,()->{demo=!demo;scenario=0;go(DASH);});
-        space(body,20);text(body,"WANkit   /   v1.0",14,MUTED);
+        space(body,20);text(body,"WANkit   /   v1.1",14,MUTED);
     }
     void diagnostics(){startActivity(new Intent(this,Diagnostics.class));}
     void wizard(){

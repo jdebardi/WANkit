@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.jdebardi.wankit" android:versionCode="25" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.jdebardi.wankit" android:versionCode="26" android:versionName="1.1">
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
 <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
 <uses-permission android:name="android.permission.INTERNET"/>
@@ -8,6 +8,7 @@
 <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 <application android:usesCleartextTraffic="false" android:label="WANkit" android:icon="@drawable/launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
 <receiver android:name=".Startup" android:exported="false">
     <intent-filter>

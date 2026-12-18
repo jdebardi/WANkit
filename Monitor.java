@@ -137,7 +137,7 @@ final class Monitor implements Gateway.Listener {
         int old=revision;
         watcher.refresh();
         // A change already triggered route(). Preserve any in-progress pairing.
-        if(old==revision&&!identifying&&candidate.isEmpty()&&!busy&&!paused)restart();
+        if(old==revision&&candidate.isEmpty()&&!paused)restart();
     }
     void configure(boolean dynamic,String manual) {
         auto=dynamic;

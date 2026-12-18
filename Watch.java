@@ -17,15 +17,22 @@ public class Watch extends Service {
     private NotificationManager notifications;
 
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private boolean dark;
     private long elapsed,uptime,lastWake=-10000;
     private final BroadcastReceiver screen=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
-            if(Intent.ACTION_SCREEN_ON.equals(i.getAction()))resumeChecks("Screen wake");
+            if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())){
+                dark=true;
+                Placement.get(c).live(0);
+                Startup.arm(c);
+            }else if(Intent.ACTION_SCREEN_ON.equals(i.getAction()))resumeChecks("Screen wake");
         }
     };
     private void resumeChecks(String why){
         long now=SystemClock.elapsedRealtime();
-        if(now-lastWake<3000||!Startup.wanted(this))return;
+        if((!dark&&now-lastWake<3000)||!Startup.wanted(this))return;
+        dark=false;
+        Placement.get(this).live(0);
         lastWake=now;
         Startup.record(this,why);
         monitor.wake();
@@ -35,7 +42,10 @@ public class Watch extends Service {
     private final Runnable clock=new Runnable(){
         public void run(){
             long now=SystemClock.elapsedRealtime(),up=SystemClock.uptimeMillis();
-            if(ResumePolicy.slept(now-elapsed,up-uptime))resumeChecks("Sleep recovery");
+            boolean awake=getSystemService(PowerManager.class).isInteractive();
+            if(awake&&(dark||ResumePolicy.slept(now-elapsed,up-uptime)))resumeChecks("Sleep recovery");
+            if(!awake&&!dark){dark=true;Placement.get(Watch.this).live(0);}
+            Startup.arm(Watch.this);
             elapsed=now;uptime=up;
             handler.postDelayed(this,10000);
         }
@@ -49,8 +59,11 @@ public class Watch extends Service {
         Placement.get(this).placementChanged=update;
         monitor=Monitor.get(this);
         monitor.background=true;
+        dark=!getSystemService(PowerManager.class).isInteractive();
+        Startup.arm(this);
         show();
         IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(screen,filter);
         elapsed=SystemClock.elapsedRealtime();uptime=SystemClock.uptimeMillis();
@@ -84,7 +97,7 @@ public class Watch extends Service {
             .setSmallIcon(right?R.drawable.monitor_dot:Frames.signal[frame])
             .setContentTitle(monitor.direct?"USB modem • Android default":selected==null?"WANkit • Router check":"IPv4 • "+selected.label).setContentText(monitor.direct?monitor.usbReading:radio!=null&&raw==radio.frame()?radio.label():monitor.status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(this)).build());
-        Placement.get(this).live(frame);
+        Placement.get(this).live(dark?0:frame);
         review(this,monitor);
     }
     public int onStartCommand(Intent i,int flags,int id){

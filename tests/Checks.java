@@ -6,6 +6,8 @@ public class Checks {
         n++;
     }
     public static void main(String[] args) throws Exception {
+        for(int flags=0;flags<32;flags++)
+            check(ResumePolicy.recover((flags&1)!=0,(flags&2)!=0,(flags&4)!=0,(flags&8)!=0,(flags&16)!=0)==(flags==15));
         check(UsbProfile.summary("+CSQ: 18,99","+QNWINFO: \"FDD LTE\",\"23415\"").equals("4G • CSQ 18/31"));
         check(UsbProfile.summary("+CSQ: 99,99",null).equals("Network unknown • Signal unknown"));
         check(!UsbProfile.summary(null,"private").contains("private"));

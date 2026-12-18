@@ -42,8 +42,53 @@ public final class Startup extends BroadcastReceiver {
         for(int i=0;i<Math.min(4,old.length);i++)if(!old[i].isEmpty())lines.append("\n").append(old[i]);
         p.edit().putString("last",lines.toString()).apply();
     }
+    private static final String CHECK="com.jdebardi.wankit.CHECK";
+    static boolean root(Context c){return prefs(c).getBoolean("rootRecovery",false);}
+    static void root(Context c,boolean enabled){prefs(c).edit().putBoolean("rootRecovery",enabled).apply();}
+    private static PendingIntent check(Context c){
+        return PendingIntent.getBroadcast(c,26,new Intent(c,Startup.class).setAction(CHECK),PendingIntent.FLAG_IMMUTABLE);
+    }
+    static boolean precise(Context c){return c.getSystemService(AlarmManager.class).canScheduleExactAlarms();}
+    // Replace the same pending intent on each heartbeat. No wakeup alarm or wake lock.
+    static void arm(Context c){
+        if(!wanted(c))return;
+        AlarmManager a=c.getSystemService(AlarmManager.class);
+        long at=SystemClock.elapsedRealtime()+30000;
+        PendingIntent pi=check(c);
+        try{
+            if(precise(c)){a.setExact(AlarmManager.ELAPSED_REALTIME,at,pi);return;}
+        }catch(SecurityException revoked){}
+        a.set(AlarmManager.ELAPSED_REALTIME,at,pi);
+    }
+    private void recover(Context c){
+        if(!wanted(c))return;
+        boolean awake=c.getSystemService(PowerManager.class).isInteractive();
+        boolean unlocked=c.getSystemService(UserManager.class).isUserUnlocked();
+        boolean permission=Build.VERSION.SDK_INT<33||c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==0;
+        if(!permission){record(c,"Allow notifications to resume");return;}
+        boolean running=Monitor.get(c).background;
+        if(!ResumePolicy.recover(wanted(c),unlocked,permission,awake,running)){arm(c);return;}
+        if(launch(c,"Wake recovery")||!root(c))return;
+        PendingResult result=goAsync();
+        int method=c.getSharedPreferences("placement",0).getInt("workingSu",1);
+        int user=android.os.Process.myUid()/100000;
+        new Thread(()->{
+            java.lang.Process child=null;
+            try{
+                if(!wanted(c)||!root(c))return;
+                String command="/system/bin/am start-foreground-service --user "+user+
+                    " -n com.jdebardi.wankit/.Watch --es reason Root-recovery";
+                child=(method==0?new ProcessBuilder("su","-c",command):
+                    new ProcessBuilder("su","0","/system/bin/sh","-c",command)).start();
+                if(!child.waitFor(6,java.util.concurrent.TimeUnit.SECONDS)||child.exitValue()!=0)
+                    record(c,"Root recovery failed");
+            }catch(Exception e){record(c,"Root recovery unavailable");}
+            finally{if(child!=null&&child.isAlive())child.destroyForcibly();result.finish();}
+        },"WANkit recovery").start();
+    }
     static void stop(Context c){
         prefs(c).edit().putBoolean("monitor",false).apply();
+        c.getSystemService(AlarmManager.class).cancel(check(c));
         record(c,"Monitoring stopped");
         c.stopService(new Intent(c,Watch.class));
     }
@@ -54,17 +99,19 @@ public final class Startup extends BroadcastReceiver {
     static void restore(Context c,String reason){
         boolean permitted=Build.VERSION.SDK_INT<33||c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==0;
         if(ResumePolicy.restore(wanted(c),permitted,c.getSystemService(UserManager.class).isUserUnlocked()))
-            launch(c,reason);
+            {if(!launch(c,reason))arm(c);}
         else if(wanted(c)&&!permitted)record(c,"Allow notifications to resume");
     }
-    private static void launch(Context c,String reason){
-        try{c.startForegroundService(new Intent(c,Watch.class).putExtra("reason",reason));}
+    private static boolean launch(Context c,String reason){
+        try{c.startForegroundService(new Intent(c,Watch.class).putExtra("reason",reason));return true;}
         catch(IllegalStateException|SecurityException e){
             record(c,"Android blocked start • "+reason);
             if(c instanceof android.app.Activity)Toast.makeText(c,"Android blocked monitoring. Check battery restrictions.",Toast.LENGTH_LONG).show();
+            return false;
         }
     }
     @Override public void onReceive(Context context,Intent intent){
+        if(CHECK.equals(intent.getAction())){recover(context);return;}
         if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()))restore(context,"Boot");
         else if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))restore(context,"App update");
     }
